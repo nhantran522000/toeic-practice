@@ -12,16 +12,19 @@ An installable web app for practising TOEIC Reading (Parts 5, 6 and 7) until eve
 
 ## Run it
 
-Requires Node 22.13 or later. There are no dependencies to install.
+Built with Next.js (App Router), React and TypeScript. Requires Node 22.18 or later.
 
 ```sh
-npm start        # http://127.0.0.1:8787
-npm test
+npm install
+npm run build
+npm start            # http://127.0.0.1:8787
 ```
+
+`npm run dev` starts the development server. The service worker is only installed in production builds.
 
 The server has no login and listens on localhost only. To use it from a phone, put a private HTTPS proxy in front of it, for example `tailscale serve --bg 8787`. Don't expose it to the internet.
 
-`./deploy.sh <ssh-host>` copies the app to a Linux machine and runs it as a systemd user service.
+`./deploy.sh <ssh-host>` builds the app, copies it to a Linux machine and runs it there as a systemd user service. The server only needs Node.
 
 ## Question bank
 
@@ -36,23 +39,32 @@ Each question has:
 | --- | --- |
 | `n`, `text` | Number and text. Part 6 questions have no text; their blanks appear in the passage as `[[131]]` |
 | `options`, `answer` | Four `[word, part of speech, meaning]` entries, and the index of the right one |
-| `kind` | Question kind, matched against the patterns in `web/grading.mjs` |
+| `kind` | Question kind, matched against the patterns in `lib/grading.ts` |
 | `steps`, `explanation` | The worked solution |
 | `marks` | `{ text, color, clue, strike, note }`; `text` must appear verbatim in the question or passage. Colours: `y` noun, `b` verb, `g` adjective, `p` adverb |
 
 ## How it works
 
-Every answer is an event in an append-only log, and all progress is computed from that log (`web/rules.mjs`). Devices merge by exchanging events, so nothing is overwritten. The only events that get replaced are drafts of unfinished tests, where the newest wins.
+Every answer is an event in an append-only log, and all progress is computed from that log (`lib/rules.ts`). Devices merge by exchanging events, so nothing is overwritten. The only events that get replaced are drafts of unfinished tests, where the newest wins.
 
-| File | Role |
+The app is one static page that runs entirely in the browser, because it has to work offline. The server stores the log and serves the tests.
+
+| Path | Role |
 | --- | --- |
-| `server.js` | Static files, event API, SQLite storage, daily backups |
-| `log.js` | Log summary |
-| `web/rules.mjs`, `web/grading.mjs` | Review schedule and step grading, no DOM |
-| `web/store.mjs`, `web/sw.js` | Local log, sync, offline cache |
-| `web/home.mjs`, `exam.mjs`, `steps.mjs`, `review.mjs`, `results.mjs` | Screens |
-| `web/legacy.mjs` | Imports events saved by the first version |
+| `app/api/events` | Read and append events |
+| `app/tests/[file]`, `app/sw.js` | Question bank, and a service worker that lists the files of the current build |
+| `components/` | Screens: `home`, `exam`, `steps`, `review`, `results` |
+| `lib/rules.ts`, `lib/grading.ts` | Review schedule and step grading, no DOM |
+| `lib/store.ts` | Local log in IndexedDB, and sync |
+| `lib/event-log.ts` | SQLite storage and daily backups |
+| `lib/legacy.ts` | Imports events saved by the first version |
+| `scripts/log.ts` | Log summary |
 
-## Browser tests
+## Tests
 
-`npm run e2e` needs Playwright, which is not a dependency: `npm i --no-save playwright && npx playwright install chromium`.
+```sh
+npm run typecheck && npm run lint && npm test
+npm run e2e          # after npm run build
+```
+
+The browser tests need Playwright, which is not a dependency: `npm i --no-save playwright && npx playwright install chromium`.

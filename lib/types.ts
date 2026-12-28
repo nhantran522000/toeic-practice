@@ -1,0 +1,38 @@
+export type Part = 5 | 6 | 7;
+export type Color = 'y' | 'b' | 'g' | 'p';
+export type Option = [word: string, partOfSpeech: string, meaning: string];
+
+export interface Mark { text: string; color: Color | ''; clue: boolean; strike: boolean; note: string }
+export interface Question {
+  n: number; text: string; options: Option[]; answer: number;
+  kind: string; steps: string[]; explanation: string; marks: Mark[];
+}
+export interface Group { part: Part; passage: string; questions: Question[] }
+export interface Test { id: string; title: string; groups: Group[] }
+export interface TestEntry { id: string; title: string; counts: Record<Part, number> }
+
+export interface StepLog {
+  kind?: { chosen: string; expected: string; correct: boolean; seconds: number };
+  color?: { missed: [string, Color][]; wrong: [string, Color, Color][]; correct: boolean; seconds: number };
+  clue?: { missed: string[]; extra: string[]; correct: boolean; seconds: number };
+  eliminate: { list: number[]; wrong: boolean };
+  meaning: boolean;
+  choose?: { seconds: number };
+}
+
+interface BaseEvent { id: string; t: number; device: string; attempt: string }
+export type Mode = 'exam' | 'steps' | 'review' | 'retry';
+export interface AnswerEvent extends BaseEvent {
+  type: 'answer'; mode: Mode; question: string; part: Part; kind: string;
+  choice: number | null; correct: boolean; seconds: number; steps?: StepLog;
+}
+export interface SubmitEvent extends BaseEvent {
+  type: 'submit'; test: string; part: Part | 'all'; correct: number; total: number; seconds: number; style?: 'steps';
+}
+export interface DraftEvent extends BaseEvent {
+  type: 'draft'; test: string; part: Part | 'all'; answers: Record<string, number | null>;
+  times: Record<string, number>; position: number; style?: 'steps'; discarded?: boolean;
+}
+export type LogEvent = AnswerEvent | SubmitEvent | DraftEvent;
+export interface EventPage { server: string; events: LogEvent[]; cursor: number; more: boolean }
+export interface AppendResult { server: string; saved: number; rejected: (string | null)[] }

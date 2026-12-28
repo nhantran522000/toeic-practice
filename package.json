@@ -2,11 +2,30 @@
   "name": "toeic-reading-practice",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
-    "start": "node server.js",
-    "test": "node --test test/*.test.js",
-    "e2e": "node test/exam.e2e.js && node test/steps.e2e.js && node test/update.e2e.js",
-    "log": "node log.js"
+    "dev": "next dev",
+    "build": "next build && node scripts/bundle.ts",
+    "start": "node scripts/start.ts",
+    "typecheck": "next typegen && tsc --noEmit",
+    "lint": "eslint .",
+    "test": "node --test test/*.test.ts",
+    "e2e": "node test/exam.e2e.ts && node test/steps.e2e.ts && node test/update.e2e.ts",
+    "log": "node scripts/log.ts"
+  },
+  "dependencies": {
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3",
+    "typescript": "^6.0.3"
   }
 }

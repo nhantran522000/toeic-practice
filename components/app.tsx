@@ -1,0 +1,83 @@
+'use client';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { openStore, scheduleSync, sync } from '../lib/store.ts';
+import type { TestEntry } from '../lib/types.ts';
+import { Exam } from './exam.tsx';
+import { LoadError, Loading, WithTest } from './frame.tsx';
+import { Home, type Run } from './home.tsx';
+import { Results } from './results.tsx';
+import { ReviewSession, type ReviewMode } from './review.tsx';
+import { StepsTest } from './steps.tsx';
+
+type Screen =
+  | { name: 'home' }
+  | { name: 'run'; run: Run }
+  | { name: 'review'; questions: string[]; mode: ReviewMode }
+  | { name: 'results'; attempt: string };
+
+const CHECK_EVERY = 60000;
+
+export function App() {
+  const [index, setIndex] = useState<TestEntry[] | 'error'>(), [screen, setScreen] = useState<Screen>({ name: 'home' });
+  const updateReady = useRef(false);
+
+  /** A new version is installed: reload now if idle, otherwise on the next visit to the home screen. */
+  const onUpdate = useEffectEvent(() => {
+    updateReady.current = true;
+    if (screen.name === 'home') location.reload();
+  });
+  const goHome = () => { if (updateReady.current) location.reload(); else setScreen({ name: 'home' }); };
+  const showResults = (attempt: string) => setScreen({ name: 'results', attempt });
+
+  useEffect(() => {
+    let registration: ServiceWorkerRegistration | undefined, active = true;
+    const refresh = () => {
+      if (document.hidden) return;
+      scheduleSync(0);
+      registration?.update().catch(() => {});
+    };
+    async function start() {
+      await openStore();
+      const tests: TestEntry[] = await (await fetch('/tests/index.json')).json();
+      if (!active) return;
+      setIndex(tests);
+      void sync();
+      if (process.env.NODE_ENV === 'production') registration = await installWorker(tests, () => onUpdate());
+    }
+    start().catch(() => { if (active) setIndex((current) => current ?? 'error'); });
+    addEventListener('online', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    const timer = setInterval(refresh, CHECK_EVERY);
+    return () => { active = false; clearInterval(timer); removeEventListener('online', refresh); document.removeEventListener('visibilitychange', refresh); };
+  }, []);
+
+  if (!index) return <Loading />;
+  if (index === 'error') return <LoadError onHome={() => location.reload()} />;
+  switch (screen.name) {
+    case 'home': return <Home index={index} onRun={(run) => setScreen({ name: 'run', run })} onReview={(questions) => setScreen({ name: 'review', questions, mode: 'review' })} onResults={showResults} />;
+    case 'review': return <ReviewSession questions={screen.questions} mode={screen.mode} onHome={goHome} />;
+    case 'results': return <Results attempt={screen.attempt} onHome={goHome} onRetry={(questions) => setScreen({ name: 'review', questions, mode: 'retry' })} />;
+    case 'run': {
+      const { run } = screen, Mode = run.style === 'steps' ? StepsTest : Exam;
+      return <WithTest id={run.test} onHome={goHome}>{(test) => <Mode run={run} test={test} onHome={goHome} onResults={showResults} />}</WithTest>;
+    }
+  }
+}
+
+async function installWorker(tests: TestEntry[], onUpdate: () => void) {
+  if (!('serviceWorker' in navigator)) return;
+  const worker = navigator.serviceWorker;
+  let installed = Boolean(worker.controller);
+  worker.addEventListener('controllerchange', () => {
+    if (installed) onUpdate();
+    installed = true; // the first controller is the initial install, not an update
+  });
+  const registration = await worker.register('/sw.js');
+  void worker.ready.then(async () => {
+    if (!worker.controller) await new Promise((resolve) => worker.addEventListener('controllerchange', resolve, { once: true }));
+    // Fetch everything once through the worker so the whole question bank works offline.
+    for (const file of ['index', ...tests.map((t) => t.id)]) await fetch(`/tests/${file}.json`).then((r) => r.arrayBuffer()).catch(() => {});
+    document.documentElement.dataset.offlineReady = '';
+  });
+  return registration;
+}

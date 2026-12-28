@@ -1,0 +1,76 @@
+// Browser-side settings, formatting and test loading.
+import { splitId } from './rules.ts';
+import type { AnswerEvent, Color, Group, Part, Question, Test } from './types.ts';
+
+export const PARTS: Part[] = [5, 6, 7];
+export const PART_NAMES: Record<Part | 'all', string> = { 5: 'Part 5', 6: 'Part 6', 7: 'Part 7', all: 'Cả đề' };
+export const COLOR_NAMES: Record<Color, string> = { y: 'Danh từ', b: 'Động từ', g: 'Tính từ', p: 'Trạng từ' };
+export const LETTERS = 'ABCD';
+
+export function device(): string {
+  if (!localStorage.device) {
+    const { userAgent } = navigator, name = /iPhone|iPad/.test(userAgent) ? 'iPhone' : /Mac/.test(userAgent) ? 'Mac' : 'other';
+    localStorage.device = `${name}-${crypto.randomUUID().slice(0, 4)}`;
+  }
+  return localStorage.device;
+}
+export const settings = {
+  get stepByStep() { return localStorage.mode !== 'exam'; },
+  set stepByStep(on: boolean) { localStorage.mode = on ? 'steps' : 'exam'; },
+  get coloring() { return localStorage.coloring !== '0'; },
+  set coloring(on: boolean) { localStorage.coloring = on ? '1' : '0'; },
+};
+
+export const shortDate = (day: string) => `${day.slice(8)}/${day.slice(5, 7)}`;
+export function clock(seconds: number) {
+  const s = Math.round(seconds), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, pad = (n: number) => String(n).padStart(2, '0');
+  return `${h ? `${h}:${pad(m)}` : m}:${pad(s % 60)}`;
+}
+export const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
+export const numberOf = (event: AnswerEvent) => splitId(event.question)[1];
+
+const tests = new Map<string, Promise<Test>>();
+export function loadTest(id: string): Promise<Test> {
+  let test = tests.get(id);
+  if (!test) {
+    test = fetch(`/tests/${id}.json`).then((res) => {
+      if (!res.ok) throw new Error(`test ${id}: ${res.status}`);
+      return res.json();
+    });
+    test.catch(() => tests.delete(id)); // try again next time
+    tests.set(id, test);
+  }
+  return test;
+}
+export function findQuestion(test: Test, number: number): [Group, Question] {
+  for (const group of test.groups) {
+    const question = group.questions.find((q) => q.n === number);
+    if (question) return [group, question];
+  }
+  throw new Error(`${test.id} has no question ${number}`);
+}
+
+/** Counts seconds while the page is visible. */
+export function createStopwatch() {
+  let start = Date.now(), hiddenAt = 0, total = 0;
+  const onVisibility = () => {
+    if (document.hidden) hiddenAt = Date.now();
+    else if (hiddenAt) { start += Date.now() - hiddenAt; hiddenAt = 0; }
+  };
+  return {
+    run() {
+      start = Date.now();
+      document.addEventListener('visibilitychange', onVisibility);
+      return () => document.removeEventListener('visibilitychange', onVisibility);
+    },
+    /** Seconds since the last lap or reset, added to the total. */
+    lap() {
+      const seconds = Math.round((Date.now() - start) / 100) / 10;
+      start = Date.now();
+      total += seconds;
+      return seconds;
+    },
+    reset() { start = Date.now(); },
+    total: () => Math.round(total * 10) / 10,
+  };
+}

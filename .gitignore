@@ -1,8 +1,11 @@
 node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
 .DS_Store
 
 # Event log and backups
-data/
+/data
 
 # Private question bank; see "Question bank" in the README
-tests-data/
+/tests-data
