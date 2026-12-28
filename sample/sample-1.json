@@ -1,0 +1,430 @@
+{
+ "id": "sample-1",
+ "title": "Sample Test 1",
+ "groups": [
+  {
+   "part": 5,
+   "passage": "",
+   "questions": [
+    {
+     "n": 101,
+     "text": "The museum shop sells _____ postcards of the old harbor.",
+     "options": [
+      [
+       "color",
+       "n",
+       "màu sắc"
+      ],
+      [
+       "colorful",
+       "adj",
+       "nhiều màu sắc"
+      ],
+      [
+       "colorfully",
+       "adv",
+       "một cách sặc sỡ"
+      ],
+      [
+       "colored in",
+       "v-ed",
+       "đã tô màu"
+      ]
+     ],
+     "answer": 1,
+     "kind": "Từ loại (ADJ + N)",
+     "steps": [
+      "Đáp án cùng gốc color => từ loại",
+      "Sau chỗ trống là postcards (n)",
+      "Đứng trước danh từ => tính từ"
+     ],
+     "explanation": "B. colorful postcards: bưu thiếp nhiều màu sắc",
+     "marks": [
+      {
+       "text": "The museum shop",
+       "color": "y",
+       "clue": false,
+       "strike": false,
+       "note": ""
+      },
+      {
+       "text": "sells",
+       "color": "b",
+       "clue": false,
+       "strike": false,
+       "note": ""
+      },
+      {
+       "text": "postcards",
+       "color": "y",
+       "clue": true,
+       "strike": false,
+       "note": "___ + N => ADJ"
+      },
+      {
+       "text": "of the old harbor",
+       "color": "",
+       "clue": false,
+       "strike": true,
+       "note": ""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "part": 5,
+   "passage": "",
+   "questions": [
+    {
+     "n": 102,
+     "text": "The ferry _____ from the north dock every morning at seven.",
+     "options": [
+      [
+       "leave",
+       "v",
+       "rời đi"
+      ],
+      [
+       "leaving",
+       "v-ing",
+       "đang rời đi"
+      ],
+      [
+       "leaves",
+       "v-s",
+       "rời đi (ngôi 3 số ít)"
+      ],
+      [
+       "to leave",
+       "v",
+       "để rời đi"
+      ]
+     ],
+     "answer": 2,
+     "kind": "Dạng động từ (hiện tại đơn)",
+     "steps": [
+      "Đáp án là các dạng của leave => dạng động từ",
+      "The ferry là số ít, câu chưa có động từ chính",
+      "every morning => hiện tại đơn"
+     ],
+     "explanation": "C. leaves: phà rời bến mỗi sáng",
+     "marks": [
+      {
+       "text": "The ferry",
+       "color": "y",
+       "clue": true,
+       "strike": false,
+       "note": "S số ít => V-s"
+      },
+      {
+       "text": "every morning",
+       "color": "",
+       "clue": true,
+       "strike": false,
+       "note": "việc lặp lại => hiện tại đơn"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "part": 5,
+   "passage": "",
+   "questions": [
+    {
+     "n": 103,
+     "text": "Visitors must stay on the path _____ the garden is being replanted.",
+     "options": [
+      [
+       "during",
+       "prep",
+       "trong suốt (+ N)"
+      ],
+      [
+       "while",
+       "conj",
+       "trong khi (+ S V)"
+      ],
+      [
+       "despite",
+       "prep",
+       "mặc dù (+ N)"
+      ],
+      [
+       "then",
+       "adv",
+       "sau đó"
+      ]
+     ],
+     "answer": 1,
+     "kind": "Liên từ (+ S V)",
+     "steps": [
+      "Đáp án lẫn giới từ và liên từ",
+      "Sau chỗ trống có S + V: the garden is being replanted",
+      "Cần liên từ chỉ thời gian"
+     ],
+     "explanation": "B. while + S + V: trong khi vườn đang được trồng lại",
+     "marks": [
+      {
+       "text": "the garden",
+       "color": "y",
+       "clue": false,
+       "strike": false,
+       "note": ""
+      },
+      {
+       "text": "is being replanted",
+       "color": "b",
+       "clue": true,
+       "strike": false,
+       "note": "___ + S + V => liên từ"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "part": 5,
+   "passage": "",
+   "questions": [
+    {
+     "n": 104,
+     "text": "The baker added a _____ of salt to the dough.",
+     "options": [
+      [
+       "pinch",
+       "n",
+       "nhúm"
+      ],
+      [
+       "glance",
+       "n",
+       "cái liếc"
+      ],
+      [
+       "speech",
+       "n",
+       "bài phát biểu"
+      ],
+      [
+       "corner",
+       "n",
+       "góc"
+      ]
+     ],
+     "answer": 0,
+     "kind": "Từ vựng (danh từ)",
+     "steps": [
+      "4 danh từ khác nghĩa => từ vựng",
+      "of salt: lượng muối"
+     ],
+     "explanation": "A. a pinch of salt: một nhúm muối",
+     "marks": [
+      {
+       "text": "of salt",
+       "color": "",
+       "clue": true,
+       "strike": false,
+       "note": "a pinch of: một nhúm"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "part": 6,
+   "passage": "Dear neighbors,\n\nThe community pool will reopen on Saturday after two weeks of repairs. The changing rooms have been painted, and the old pump has been [[131]]. [[132]]. Bring a towel and a friend!",
+   "questions": [
+    {
+     "n": 131,
+     "text": "",
+     "options": [
+      [
+       "replaced",
+       "v-ed",
+       "được thay"
+      ],
+      [
+       "replacing",
+       "v-ing",
+       "đang thay"
+      ],
+      [
+       "replaces",
+       "v-s",
+       "thay"
+      ],
+      [
+       "replace",
+       "v",
+       "thay"
+      ]
+     ],
+     "answer": 0,
+     "kind": "Dạng động từ (bị động)",
+     "steps": [
+      "has been + ___",
+      "Máy bơm được thay => bị động V-ed"
+     ],
+     "explanation": "A. has been replaced: đã được thay",
+     "marks": [
+      {
+       "text": "has been",
+       "color": "b",
+       "clue": true,
+       "strike": false,
+       "note": "has been + V-ed => bị động"
+      }
+     ]
+    },
+    {
+     "n": 132,
+     "text": "",
+     "options": [
+      [
+       "The pool was built by hand",
+       "ý",
+       "hồ được xây bằng tay"
+      ],
+      [
+       "Swimming lessons will also resume that day",
+       "ý",
+       "lớp bơi cũng mở lại hôm đó"
+      ],
+      [
+       "The library is closed",
+       "ý",
+       "thư viện đóng cửa"
+      ],
+      [
+       "Repairs will begin soon",
+       "ý",
+       "sắp bắt đầu sửa"
+      ]
+     ],
+     "answer": 1,
+     "kind": "Điền câu",
+     "steps": [
+      "Câu trước: sửa xong, sắp mở lại",
+      "Câu sau: mời mọi người đến"
+     ],
+     "explanation": "B: thêm một hoạt động trong ngày mở lại",
+     "marks": [
+      {
+       "text": "will reopen on Saturday",
+       "color": "",
+       "clue": true,
+       "strike": false,
+       "note": "that day = Saturday"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "part": 7,
+   "passage": "NOTICE\n\nThe Hillside Bike Path will be closed on Monday for tree trimming. Cyclists may use River Road instead. The path is expected to reopen by 6 p.m. the same day.\n\n| Path | Length |\n| --- | --- |\n| Hillside | 4 km |\n| River Road | 6 km |",
+   "questions": [
+    {
+     "n": 147,
+     "text": "Why will the path be closed?",
+     "options": [
+      [
+       "A race will be held",
+       "ý",
+       "có cuộc đua"
+      ],
+      [
+       "Trees will be cut back",
+       "ý",
+       "tỉa cây"
+      ],
+      [
+       "A bridge is damaged",
+       "ý",
+       "cầu hỏng"
+      ],
+      [
+       "Snow is expected",
+       "ý",
+       "sắp có tuyết"
+      ]
+     ],
+     "answer": 1,
+     "kind": "Chi tiết (lý do)",
+     "steps": [
+      "Từ khóa: closed",
+      "for tree trimming = cut back"
+     ],
+     "explanation": "B: đóng để tỉa cây",
+     "marks": [
+      {
+       "text": "closed?",
+       "color": "",
+       "clue": true,
+       "strike": false,
+       "note": ""
+      },
+      {
+       "text": "for tree trimming",
+       "color": "",
+       "clue": true,
+       "strike": false,
+       "note": "trimming = cut back"
+      }
+     ]
+    },
+    {
+     "n": 148,
+     "text": "What is the length of the route cyclists should use on Monday?",
+     "options": [
+      [
+       "2 km",
+       "ý",
+       "2 km"
+      ],
+      [
+       "4 km",
+       "ý",
+       "4 km"
+      ],
+      [
+       "6 km",
+       "ý",
+       "6 km"
+      ],
+      [
+       "10 km",
+       "ý",
+       "10 km"
+      ]
+     ],
+     "answer": 2,
+     "kind": "Kết hợp chữ và bảng",
+     "steps": [
+      "Thứ Hai dùng River Road",
+      "Tra bảng: River Road 6 km"
+     ],
+     "explanation": "C: River Road dài 6 km",
+     "marks": [
+      {
+       "text": "use River Road instead",
+       "color": "",
+       "clue": true,
+       "strike": false,
+       "note": "đường thay thế"
+      },
+      {
+       "text": "6 km",
+       "color": "",
+       "clue": true,
+       "strike": false,
+       "note": "dòng River Road"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,8 @@
+node_modules/
+.DS_Store
+
+# Event log and backups
+data/
+
+# Private question bank; see "Question bank" in the README
+tests-data/

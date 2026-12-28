@@ -1,0 +1,12 @@
+{
+  "name": "toeic-reading-practice",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js",
+    "e2e": "node test/exam.e2e.js && node test/steps.e2e.js && node test/update.e2e.js",
+    "log": "node log.js"
+  }
+}
