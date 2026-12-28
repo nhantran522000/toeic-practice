@@ -27,7 +27,7 @@ export function Home({ index, onRun, onReview, onResults }: Props) {
       <Due due={due} progress={progress} onReview={onReview} />
       {progress.drafts.slice(0, 3).map((d) => (
         <button key={d.attempt} className="task" data-draft={d.attempt} onClick={() => onRun(d)}>
-          <span><b>Làm tiếp {titleOf(d.test)}</b><span className="dim small num">{PART_NAMES[d.part]}{d.style === 'steps' && ', từng bước'} · đã chọn {Object.keys(d.answers).length} câu · {clock(sum(Object.values(d.times)))}</span></span>
+          <span><b>Làm tiếp {titleOf(d.test)}</b><span className="dim small num">{PART_NAMES[d.part]}{d.style === 'steps' ? ', từng bước' : ', thi thử'} · đã chọn {Object.keys(d.answers).length} câu · {clock(sum(Object.values(d.times)))}</span></span>
           <span className="arrow">›</span>
         </button>
       ))}
@@ -38,6 +38,7 @@ export function Home({ index, onRun, onReview, onResults }: Props) {
         </section>
       ))}
       <p className="dim small" style={{ marginTop: 28 }} id="sync">{syncText(store)}</p>
+      <p className="dim small" id="version">Bản {process.env.NEXT_PUBLIC_BUILT_AT}</p>
     </div>
   );
 }
