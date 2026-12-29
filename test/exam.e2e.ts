@@ -1,6 +1,7 @@
 // Mock exam, offline use, spaced review and sync between two devices.
 import assert from 'node:assert/strict';
 import type { Question } from '../lib/types.ts';
+import { extraTest } from '../lib/extra-questions.ts';
 import { DESKTOP, PHONE, done, firstTest, fits, groups, setUp, shot, startPart, until } from './browser.ts';
 
 const questions = groups.filter((g) => g.part === 5).map((g) => g.questions[0]), count = questions.length;
@@ -66,24 +67,53 @@ done('a missed retry comes back at the end of the session');
 const { context: macContext, page: mac } = await app.open(DESKTOP);
 await macContext.clock.install({ time: Date.now() + DAY });
 await mac.goto(app.url);
-await mac.waitForSelector('[data-review]');
-assert.equal(await mac.textContent('[data-review] .count'), '2');
+await mac.waitForSelector('[data-practise]');
+assert.equal(await mac.textContent('[data-practise] .count'), '4'); // two missed kinds, two fresh questions each
 assert.match(await mac.textContent('.scores') ?? '', new RegExp(`${count - 2}/${count}`));
 await shot(mac, 'desktop');
-for (const [wait, expected] of [[0, /1\/3/], [3, /2\/3/], [7, /đã thạo/]] as const) {
-  if (wait) { await macContext.clock.fastForward(wait * DAY); await mac.reload(); }
-  await mac.click('[data-review]');
-  for (let i = 0; i < 2; i++) {
-    const n = Number((await mac.textContent('.prompt b'))!.match(/\d+/)![0]);
-    await mac.click(`[data-option="${questions.find((q) => q.n === n)!.answer}"]`);
+const bank = [...groups, ...extraTest.groups].flatMap((g) => g.questions);
+const practise = async (answerRight = true) => {
+  const asked: number[] = [];
+  await mac.click('[data-practise]');
+  for (;;) {
+    await mac.waitForSelector('[data-question], .page');
+    if (!(await mac.locator('[data-question]').count())) break;
+    const n = Number(await mac.getAttribute('[data-question]', 'data-question')), q = bank.find((x) => x.n === n)!;
+    asked.push(n);
+    await mac.click(`[data-option="${answerRight ? q.answer : other(q)}"]`);
     await mac.waitForSelector('.notice');
-    assert.match(await mac.textContent('.notice') ?? '', expected);
+    if (asked.length === 1) await shot(mac, 'similar');
     await mac.click('[data-next]');
+    if (!answerRight) break;
   }
-  await mac.click('.btn');
+  await mac.click(answerRight ? '.btn' : '[data-leave]');
+  return asked;
+};
+for (const wait of [0, 3, 7]) {
+  if (wait) { await macContext.clock.fastForward(wait * DAY); await mac.reload(); await mac.waitForSelector('[data-find]'); }
+  // The sample has a single question of one kind, so its rounds take two sessions.
+  while (await mac.locator('[data-practise]').count()) assert.ok((await practise()).length);
 }
-assert.equal(await mac.locator('[data-review]').count(), 0);
-done('a second device sees the same score, and three timely reviews master a question');
+await until(async () => (await app.events()).filter((e) => e.type === 'answer' && e.mode === 'similar').length >= 12, 'practice sync');
+const practised = (await app.events()).filter((e) => e.type === 'answer' && e.mode === 'similar');
+assert.ok(practised.some((e) => e.type === 'answer' && e.question.startsWith('extra-')), 'fresh questions are used');
+assert.ok(!(await mac.textContent('.page') ?? '').includes('dạng đang chờ'));
+done('a second device sees the same score, and three timely rounds of fresh questions master a kind');
+
+await mac.click('[data-find]');
+await mac.waitForSelector('.sentences .unit');
+const tapped = groups.find((g) => g.part === 7)!;
+for (const [i] of tapped.questions.entries()) {
+  await mac.click('.sentences [data-unit="1"]');
+  await mac.click('[data-next]');
+  await mac.waitForSelector('.solution');
+  if (!i) await shot(mac, 'find');
+  await mac.click('[data-next]');
+}
+assert.match(await mac.textContent('h1') ?? '', /Tìm đúng \d\/2 chỗ/);
+await mac.click('.btn');
+assert.match(await mac.textContent('[data-find]') ?? '', /đã làm 1 bài/);
+done('the evidence search grades tapped sentences and shows the solution');
 
 await startPart(mac, 7, 'exam');
 await mac.click('[data-option="0"]');

@@ -1,30 +1,31 @@
 import { useMemo, useState } from 'react';
 import { PARTS, PART_NAMES, clock, settings, shortDate, sum } from '../lib/client.ts';
-import { computeProgress, dayOf, dueQuestions, splitId, type Progress } from '../lib/rules.ts';
+import { DAILY_LIMIT, computeProgress, dailyPlan, dayOf, splitId, type DailyPlan, type Progress } from '../lib/rules.ts';
 import type { Snapshot } from '../lib/store.ts';
-import type { DraftEvent, Part, TestEntry } from '../lib/types.ts';
+import type { DraftEvent, LogEvent, Part, TestEntry } from '../lib/types.ts';
 import { useScrollTop, useStore } from './hooks.ts';
 
 export type Run = Pick<DraftEvent, 'attempt' | 'test' | 'part' | 'answers' | 'times' | 'position' | 'style'>;
 interface Props {
   index: TestEntry[];
   onRun: (run: Run) => void;
-  onReview: (questions: string[]) => void;
+  onPractise: (rounds: DailyPlan['rounds']) => void;
+  onFind: () => void;
   onResults: (attempt: string) => void;
 }
 
-export function Home({ index, onRun, onReview, onResults }: Props) {
+export function Home({ index, onRun, onPractise, onFind, onResults }: Props) {
   const store = useStore(), progress = useMemo(() => computeProgress(store.events), [store.events]);
   const [openTest, setOpenTest] = useState<string | null>(null);
   useScrollTop();
-  const due = dueQuestions(progress, dayOf(new Date())), mastered = Object.values(progress.tests).filter((t) => t.mastered).length;
+  const mastered = Object.values(progress.tests).filter((t) => t.mastered).length;
   const collections = Object.entries(Object.groupBy(index, (t) => t.title.replace(/ Test \d+$/, '')));
   const titleOf = (id: string) => index.find((t) => t.id === id)?.title ?? id;
 
   return (
     <div className="page">
       <div className="row between"><h1>Luyện đề</h1><span className="dim small num">{mastered}/{index.length} đề đã thạo</span></div>
-      <Due due={due} progress={progress} onReview={onReview} />
+      <Practice progress={progress} events={store.events} onPractise={onPractise} onFind={onFind} />
       {progress.drafts.slice(0, 3).map((d) => (
         <button key={d.attempt} className="task" data-draft={d.attempt} onClick={() => onRun(d)}>
           <span><b>Làm tiếp {titleOf(d.test)}</b><span className="dim small num">{PART_NAMES[d.part]}{d.style === 'steps' ? ', từng bước' : ', thi thử'} · đã chọn {Object.keys(d.answers).length} câu · {clock(sum(Object.values(d.times)))}</span></span>
@@ -43,17 +44,24 @@ export function Home({ index, onRun, onReview, onResults }: Props) {
   );
 }
 
-function Due({ due, progress, onReview }: { due: string[]; progress: Progress; onReview: Props['onReview'] }) {
-  if (due.length) {
-    return (
-      <button className="task" data-review onClick={() => onReview(due)}>
-        <span className="count num">{due.length}</span><span><b>Ôn câu đã sai</b><span className="dim small">Đến hạn hôm nay</span></span><span className="arrow">›</span>
+function Practice({ progress, events, onPractise, onFind }: { progress: Progress; events: LogEvent[] } & Pick<Props, 'onPractise' | 'onFind'>) {
+  const today = dayOf(new Date()), plan = dailyPlan(progress, events, today), learning = Object.values(progress.skills).filter((s) => !s.mastered);
+  const readings = new Set(events.filter((e) => e.type === 'answer' && e.mode === 'find' && dayOf(e.t) === today).map((e) => e.attempt)).size;
+  const next = learning.map((s) => s.due).sort()[0];
+  return (
+    <>
+      {plan.total > 0 ? (
+        <button className="task" data-practise onClick={() => onPractise(plan.rounds)}>
+          <span className="count num">{plan.total}</span><span><b>Luyện câu mới cùng dạng</b><span className="dim small">Từ {plan.rounds.length} dạng bạn từng sai{plan.waiting > 0 && `, còn ${plan.waiting} dạng để ngày mai`}</span></span><span className="arrow">›</span>
+        </button>
+      ) : learning.length > 0 && (
+        <p className="dim" style={{ marginTop: 12 }}>{plan.waiting ? `Hôm nay đã luyện đủ ${DAILY_LIMIT} câu. Còn ${plan.waiting} dạng để ngày mai.` : `Hôm nay không có dạng nào phải luyện. ${learning.length} dạng đang chờ, gần nhất ngày ${shortDate(next)}.`}</p>
+      )}
+      <button className="task" data-find onClick={onFind}>
+        <span><b>Tìm bằng chứng Part 7</b><span className="dim small">{readings ? `Hôm nay đã làm ${readings} bài. Có thể làm thêm.` : 'Mỗi ngày một bài ngắn, chỉ cần tìm câu chứa bằng chứng'}</span></span><span className="arrow">›</span>
       </button>
-    );
-  }
-  const waiting = Object.values(progress.questions).filter((q) => !q.mastered).map((q) => q.due).sort();
-  if (!waiting.length) return null;
-  return <p className="dim" style={{ marginTop: 12 }}>Hôm nay không có câu nào phải ôn. {waiting.length} câu đang chờ, gần nhất ngày {shortDate(waiting[0])}.</p>;
+    </>
+  );
 }
 
 interface RowProps { test: TestEntry; progress: Progress; onRun: Props['onRun']; onResults: Props['onResults'] }
@@ -78,7 +86,7 @@ function TestRow({ open, onToggle, ...row }: RowProps & { open: boolean; onToggl
 
 function Parts({ test, progress, onRun, onResults }: RowProps) {
   const [steps, setSteps] = useState(() => settings.stepByStep), [coloring, setColoring] = useState(() => settings.coloring);
-  const learning = Object.entries(progress.questions).filter(([id, q]) => splitId(id)[0] === test.id && !q.mastered).length;
+  const learning = new Set(Object.entries(progress.openMisses).filter(([id]) => splitId(id)[0] === test.id).map(([, skill]) => skill)).size;
   const start = (part: Part | 'all') => onRun({ attempt: crypto.randomUUID(), test: test.id, part, answers: {}, times: {}, position: 0, ...(steps && { style: 'steps' }) });
   const choose = (on: boolean) => { settings.stepByStep = on; setSteps(on); };
 
@@ -87,7 +95,7 @@ function Parts({ test, progress, onRun, onResults }: RowProps) {
       <div className="switch"><button data-mode="steps" aria-pressed={steps} onClick={() => choose(true)}>Từng bước</button><button data-mode="exam" aria-pressed={!steps} onClick={() => choose(false)}>Thi thử</button></div>
       <p className="dim small">{steps ? 'Đoán dạng, tìm dấu hiệu, loại đáp án, rồi xem giải ngay từng câu.' : 'Có đồng hồ, nộp bài xong mới biết đúng sai.'}</p>
       {steps && <label className="check"><input type="checkbox" checked={coloring} onChange={(e) => { settings.coloring = e.target.checked; setColoring(e.target.checked); }} />Có bước tô từ loại ở Part 5</label>}
-      {learning > 0 && <p className="dim small">Còn {learning} câu đang ôn lại.</p>}
+      {learning > 0 && <p className="dim small">Còn {learning} dạng sai trong đề này đang luyện.</p>}
       {PARTS.filter((p) => test.counts[p]).map((p) => {
         const score = progress.tests[test.id]?.parts[p];
         return (

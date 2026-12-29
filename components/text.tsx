@@ -107,12 +107,12 @@ export function OptionButtons({ question, picked, onPick }: { question: Question
 }
 export const PlainOptions = ({ question }: { question: Question }) => <div className="options">{question.options.map((o, i) => <div key={i}><b>{LETTERS[i]}</b><English>{o[0]}</English></div>)}</div>;
 
-export function Solution({ group, question, choice, withPassage = true }: { group: Group; question: Question; choice: number | null; withPassage?: boolean }) {
+export function Solution({ group, question, choice, withPassage = true, withPrompt = true }: { group: Group; question: Question; choice: number | null; withPassage?: boolean; withPrompt?: boolean }) {
   const notes = question.marks.filter((m) => m.clue && m.note);
   return (
     <>
       {withPassage && group.passage && <Passage text={group.passage} decorations={highlight(group.passage, passageMarks(question))} />}
-      <Prompt question={question} marks={question.marks} />
+      {withPrompt && <Prompt question={question} marks={question.marks} />}
       <div className="options">
         {question.options.map((o, i) => {
           const [state, label] = i === question.answer ? ['right', 'Đúng'] : i === choice ? ['wrong', 'Bạn chọn'] : ['', ''];

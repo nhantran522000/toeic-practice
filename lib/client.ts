@@ -1,6 +1,7 @@
 // Browser-side settings, formatting and test loading.
+import { extraTest } from './extra-questions.ts';
 import { splitId } from './rules.ts';
-import type { AnswerEvent, Color, Group, Part, Question, Test } from './types.ts';
+import type { AnswerEvent, Color, Group, Part, Question, Test, TestEntry } from './types.ts';
 
 export const PARTS: Part[] = [5, 6, 7];
 export const PART_NAMES: Record<Part | 'all', string> = { 5: 'Part 5', 6: 'Part 6', 7: 'Part 7', all: 'Cả đề' };
@@ -29,7 +30,7 @@ export function clock(seconds: number) {
 export const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
 export const numberOf = (event: AnswerEvent) => splitId(event.question)[1];
 
-const tests = new Map<string, Promise<Test>>();
+const tests = new Map<string, Promise<Test>>([[extraTest.id, Promise.resolve(extraTest)]]);
 export function loadTest(id: string): Promise<Test> {
   let test = tests.get(id);
   if (!test) {
@@ -41,6 +42,15 @@ export function loadTest(id: string): Promise<Test> {
     tests.set(id, test);
   }
   return test;
+}
+/**
+ * Every test that can be loaded now, least suitable for extra practice first: tests in the format
+ * used before 2016 (40 questions in Part 5), then the extra questions, then the current tests.
+ */
+export async function loadAllTests(index: TestEntry[]): Promise<Test[]> {
+  const old = index.filter((t) => t.counts[5] === 40), current = index.filter((t) => t.counts[5] !== 40);
+  const results = await Promise.allSettled([...old.map((t) => t.id), extraTest.id, ...current.map((t) => t.id)].map(loadTest));
+  return results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
 }
 export function findQuestion(test: Test, number: number): [Group, Question] {
   for (const group of test.groups) {

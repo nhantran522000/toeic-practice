@@ -1,18 +1,22 @@
 'use client';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import type { DailyPlan } from '../lib/rules.ts';
 import { openStore, scheduleSync, sync } from '../lib/store.ts';
 import type { TestEntry } from '../lib/types.ts';
 import { Exam } from './exam.tsx';
+import { FindEvidence } from './find.tsx';
 import { LoadError, Loading, WithTest } from './frame.tsx';
 import { Home, type Run } from './home.tsx';
 import { Results } from './results.tsx';
-import { ReviewSession, type ReviewMode } from './review.tsx';
+import { RetrySession, SimilarSession } from './review.tsx';
 import { StepsTest } from './steps.tsx';
 
 type Screen =
   | { name: 'home' }
   | { name: 'run'; run: Run }
-  | { name: 'review'; questions: string[]; mode: ReviewMode }
+  | { name: 'similar'; rounds: DailyPlan['rounds'] }
+  | { name: 'find' }
+  | { name: 'retry'; questions: string[] }
   | { name: 'results'; attempt: string };
 
 const CHECK_EVERY = 60000;
@@ -54,9 +58,11 @@ export function App() {
   if (!index) return <Loading />;
   if (index === 'error') return <LoadError onHome={() => location.reload()} />;
   switch (screen.name) {
-    case 'home': return <Home index={index} onRun={(run) => setScreen({ name: 'run', run })} onReview={(questions) => setScreen({ name: 'review', questions, mode: 'review' })} onResults={showResults} />;
-    case 'review': return <ReviewSession questions={screen.questions} mode={screen.mode} onHome={goHome} />;
-    case 'results': return <Results attempt={screen.attempt} onHome={goHome} onRetry={(questions) => setScreen({ name: 'review', questions, mode: 'retry' })} />;
+    case 'home': return <Home index={index} onRun={(run) => setScreen({ name: 'run', run })} onPractise={(rounds) => setScreen({ name: 'similar', rounds })} onFind={() => setScreen({ name: 'find' })} onResults={showResults} />;
+    case 'similar': return <SimilarSession index={index} rounds={screen.rounds} onHome={goHome} />;
+    case 'find': return <FindEvidence index={index} onHome={goHome} />;
+    case 'retry': return <RetrySession questions={screen.questions} onHome={goHome} />;
+    case 'results': return <Results attempt={screen.attempt} onHome={goHome} onRetry={(questions) => setScreen({ name: 'retry', questions })} />;
     case 'run': {
       const { run } = screen, Mode = run.style === 'steps' ? StepsTest : Exam;
       return <WithTest id={run.test} onHome={goHome}>{(test) => <Mode run={run} test={test} onHome={goHome} onResults={showResults} />}</WithTest>;

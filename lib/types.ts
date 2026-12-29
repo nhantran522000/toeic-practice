@@ -21,10 +21,13 @@ export interface StepLog {
 }
 
 interface BaseEvent { id: string; t: number; device: string; attempt: string }
-export type Mode = 'exam' | 'steps' | 'review' | 'retry';
+/** `similar`: a fresh question of a missed kind. `find`: evidence search only. `review`: the same question again, no longer used. */
+export type Mode = 'exam' | 'steps' | 'similar' | 'find' | 'retry' | 'review';
 export interface AnswerEvent extends BaseEvent {
   type: 'answer'; mode: Mode; question: string; part: Part; kind: string;
   choice: number | null; correct: boolean; seconds: number; steps?: StepLog;
+  skill?: string; // the missed kind being practised
+  fullPassage?: boolean; // the learner opened the whole passage instead of the excerpt
 }
 export interface SubmitEvent extends BaseEvent {
   type: 'submit'; test: string; part: Part | 'all'; correct: number; total: number; seconds: number; style?: 'steps';

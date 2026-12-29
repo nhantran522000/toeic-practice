@@ -2,8 +2,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { extraTest } from '../lib/extra-questions.ts';
 import { causeOfMiss, kindOf } from '../lib/grading.ts';
-import { computeProgress, dayOf, dueQuestions, splitId } from '../lib/rules.ts';
+import { computeProgress, dailyPlan, dayOf, skillName, skillOf, splitId } from '../lib/rules.ts';
 import { testsDir } from '../lib/test-bank.ts';
 import type { LogEvent, Test } from '../lib/types.ts';
 
@@ -15,10 +16,10 @@ const tally = (list: (string | null)[]) => {
 };
 
 export function summarise(events: LogEvent[], loadTest: (id: string) => Test, days = 7, now = Date.now()) {
-  const progress = computeProgress(events), states = Object.values(progress.questions);
+  const progress = computeProgress(events), states = Object.values(progress.skills), plan = dailyPlan(progress, events, dayOf(now));
   const answers = events.filter((e) => e.type === 'answer').sort((a, b) => a.t - b.t), recent = answers.filter((e) => e.t > now - days * 864e5);
   const lines = [
-    `${answers.length} answers, ${recent.length} in the last ${days} days. Due today: ${dueQuestions(progress, dayOf(now)).length}. Learning: ${states.filter((s) => !s.mastered).length}. Mastered after a miss: ${states.filter((s) => s.mastered).length}.`,
+    `${answers.length} answers, ${recent.length} in the last ${days} days. To practise today: ${plan.total} questions. Kinds being learned: ${states.filter((s) => !s.mastered).length}. Mastered after a miss: ${states.filter((s) => s.mastered).length}.`,
     '\n# Submitted',
     ...events.filter((e) => e.type === 'submit').sort((a, b) => a.t - b.t)
       .map((e) => `${dayOf(e.t)} ${e.test} ${e.part === 'all' ? 'full test' : `Part ${e.part}`}${e.style === 'steps' ? ', step by step' : ''}: ${e.correct}/${e.total}, ${Math.round(e.seconds / 60)} min (${e.device})`),
@@ -34,7 +35,16 @@ export function summarise(events: LogEvent[], loadTest: (id: string) => Test, da
   }
   for (const [name, k] of Object.entries(kinds).sort((a, b) => b[1].wrong - a[1].wrong)) lines.push(`${name}: ${k.wrong}/${k.total} wrong, ${Math.round(k.seconds / k.total)}s average`);
 
-  const stepped = recent.filter((e) => e.steps);
+  lines.push('\n# Missed kinds: rounds passed out of 3, next due, misses, fresh questions right');
+  const fresh = answers.filter((e) => e.mode === 'similar');
+  for (const [skill, s] of Object.entries(progress.skills).sort((a, b) => b[1].misses - a[1].misses)) {
+    const tried = fresh.filter((e) => e.skill === skill);
+    lines.push(`${skillName(skill)}: ${s.mastered ? 'mastered' : `${s.level}/3, due ${s.due}`}, missed ${s.misses}x, fresh ${tried.filter((e) => e.correct).length}/${tried.length}`);
+  }
+  const reading = recent.filter((e) => e.mode === 'find'), excerpts = recent.filter((e) => e.mode === 'similar' && e.part === 7);
+  lines.push(`\n# Part 7 practice, last ${days} days`, `Evidence found: ${reading.filter((e) => e.correct).length}/${reading.length}. Excerpts: ${excerpts.filter((e) => e.correct).length}/${excerpts.length} right, whole passage opened ${excerpts.filter((e) => e.fullPassage).length}x`);
+
+  const stepped = recent.filter((e) => e.steps && e.mode !== 'find');
   const rate = (step: 'kind' | 'color' | 'clue') => {
     const list = stepped.flatMap((e) => e.steps![step] ?? []);
     return list.length ? `${list.filter((s) => s.correct).length}/${list.length} correct, ${Math.round(list.reduce((sum, s) => sum + s.seconds, 0) / list.length)}s average` : 'no data';
@@ -49,10 +59,10 @@ export function summarise(events: LogEvent[], loadTest: (id: string) => Test, da
     `\n# Wrong answers, last ${days} days`,
   );
 
-  for (const e of recent.filter((a) => !a.correct).slice(-MAX_MISSES)) {
-    const [testId, number] = splitId(e.question), q = loadTest(testId).groups.flatMap((g) => g.questions).find((x) => x.n === number)!;
+  for (const e of recent.filter((a) => !a.correct && a.mode !== 'find').slice(-MAX_MISSES)) {
+    const [testId, number] = splitId(e.question), q = (testId === extraTest.id ? extraTest : loadTest(testId)).groups.flatMap((g) => g.questions).find((x) => x.n === number)!;
     lines.push([
-      `${e.question} [${q.kind}] ${e.mode}, ${Math.round(e.seconds)}s, missed ${progress.questions[e.question].misses}x`, q.text || '(Part 6)',
+      `${e.question} [${q.kind}] ${e.mode}, ${Math.round(e.seconds)}s, kind missed ${progress.skills[e.skill ?? skillOf(e.kind, e.part)]?.misses ?? 0}x`, q.text || '(Part 6)',
       `chose ${e.choice == null ? 'nothing' : q.options[e.choice][0]}`, `answer ${q.options[q.answer][0]}`,
       e.steps && `${causeOfMiss(e)}; missed clues: ${e.steps.clue?.missed.join(', ') || '-'}`,
     ].filter(Boolean).join(' | '));

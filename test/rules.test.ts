@@ -1,39 +1,64 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { addDays, computeProgress, dayOf, dueQuestions } from '../lib/rules.ts';
+import { addDays, computeProgress, dailyPlan, dayOf } from '../lib/rules.ts';
 import type { AnswerEvent, DraftEvent, LogEvent, Part, SubmitEvent } from '../lib/types.ts';
 
 const at = (day: number, hour = 9) => new Date(2027, 0, day, hour).getTime();
 let next = 0;
-const answer = (day: number, correct: boolean, extra: Partial<AnswerEvent> = {}): AnswerEvent => ({ id: `e${++next}`, t: at(day), type: 'answer', device: 'd', kind: 'k', choice: 0, attempt: `a${next}`, question: 't1-101', part: 5, correct, seconds: 10, mode: 'review', ...extra });
+const answer = (day: number, correct: boolean, extra: Partial<AnswerEvent> = {}): AnswerEvent => ({ id: `e${++next}`, t: at(day), type: 'answer', device: 'd', kind: 'k', choice: 0, attempt: `a${next}`, question: 't1-101', part: 5, correct, seconds: 10, mode: 'similar', ...extra });
 const submit = (attempt: string): SubmitEvent => ({ id: `submit-${attempt}`, t: at(1), type: 'submit', device: 'd', attempt, test: 't1', part: 5, correct: 0, total: 1, seconds: 1 });
-const state = (...events: LogEvent[]) => computeProgress(events).questions['t1-101'];
+const state = (...events: LogEvent[]) => computeProgress(events).skills['grammar|k'];
 
-test('a miss is due the next day and is mastered after three correct reviews on time', () => {
-  const log = [answer(1, false), answer(2, true), answer(5, true), answer(12, true)];
-  assert.deepEqual(state(log[0]), { level: 0, due: '2027-01-02', misses: 1, mastered: false });
-  assert.equal(state(...log.slice(0, 2)).due, '2027-01-05');
-  assert.equal(state(...log.slice(0, 3)).due, '2027-01-12');
+const miss = (day: number, extra: Partial<AnswerEvent> = {}) => answer(day, false, { mode: 'steps', ...extra });
+const fresh = (day: number, correct = true, extra: Partial<AnswerEvent> = {}) => answer(day, correct, { mode: 'similar', skill: 'grammar|k', question: `t9-${++next}`, ...extra });
+const round = (day: number, extra: Partial<AnswerEvent> = {}) => [fresh(day, true, extra), fresh(day, true, extra)];
+
+test('a missed kind is due the next day and mastered after three rounds of two fresh questions', () => {
+  const log = [miss(1), ...round(2), ...round(5), ...round(12)];
+  assert.deepEqual(state(log[0]), { level: 0, streak: 0, due: '2027-01-02', misses: 1, mastered: false });
+  assert.deepEqual([state(...log.slice(0, 2)).streak, state(...log.slice(0, 2)).due], [1, '2027-01-02']);
+  assert.equal(state(...log.slice(0, 3)).due, '2027-01-05');
+  assert.equal(state(...log.slice(0, 5)).due, '2027-01-12');
   assert.equal(state(...log).mastered, true);
+  assert.deepEqual([computeProgress(log.slice(0, 5)).openMisses, computeProgress(log).openMisses], [{ 't1-101': 'grammar|k' }, {}]);
 });
-test('the last Part 5 review must be fast; other parts are not timed', () => {
-  const run = (extra: Partial<AnswerEvent>) => state(answer(1, false, extra), answer(2, true, extra), answer(5, true, extra), answer(12, true, extra));
-  assert.equal(run({ seconds: 30 }).mastered, true);
-  assert.deepEqual([run({ seconds: 31 }).mastered, run({ seconds: 31 }).due], [false, '2027-01-19']);
-  assert.equal(run({ part: 7, seconds: 90 }).mastered, true);
+test('repeating the missed question itself never counts', () => {
+  for (const mode of ['review', 'retry', 'steps', 'exam'] as const) assert.deepEqual([state(miss(1), answer(2, true, { mode })).level, state(miss(1), answer(2, true, { mode })).streak], [0, 0]);
 });
-test('early answers, immediate retries and a second answer on the same day do not count', () => {
-  assert.equal(state(answer(1, false), answer(1, true)).level, 0);
-  assert.equal(state(answer(1, false), answer(2, true, { mode: 'retry' })).level, 0);
-  assert.equal(state(answer(1, false), answer(2, true), answer(2, true, { t: at(2, 20) })).level, 1);
+test('a miss on a fresh question starts the kind over, even after mastery', () => {
+  assert.deepEqual(state(miss(1), ...round(2), fresh(5), fresh(5, false)), { level: 0, streak: 0, due: '2027-01-06', misses: 2, mastered: false });
+  assert.equal(state(miss(1), ...round(2), ...round(5), ...round(12), miss(20)).due, '2027-01-21');
+  assert.equal(state(fresh(1)), undefined);
 });
-test('a new miss starts over, even after mastery; a question never missed is not tracked', () => {
-  const s = state(answer(1, false), answer(2, true), answer(5, true), answer(12, true), answer(20, false));
-  assert.deepEqual(s, { level: 0, due: '2027-01-21', misses: 2, mastered: false });
-  assert.equal(state(answer(1, true)), undefined);
+test('extra answers before the due day do not count', () => {
+  assert.equal(state(miss(1), fresh(1), fresh(1)).streak, 0);
+  assert.deepEqual([state(miss(1), ...round(2), ...round(2)).level, state(miss(1), ...round(2), ...round(2)).streak], [1, 0]);
+});
+test('Part 5 questions in the last round must be fast; other parts are not timed', () => {
+  const slow = state(miss(1), ...round(2), ...round(5), fresh(12, true, { seconds: 31 }));
+  assert.deepEqual([slow.mastered, slow.due], [false, '2027-01-19']);
+  const reading: Partial<AnswerEvent> = { part: 7, skill: 'reading|k', seconds: 90 };
+  assert.equal(computeProgress([miss(1, { part: 7 }), ...round(2, reading), ...round(5, reading), ...round(12, reading)]).skills['reading|k'].mastered, true);
+});
+test('Parts 5 and 6 share skills; evidence searches change nothing but are remembered as seen', () => {
+  const progress = computeProgress([miss(1), miss(1, { part: 6, question: 't1-131' }), answer(1, false, { mode: 'find', part: 7, question: 't2-150' })]);
+  assert.deepEqual(Object.keys(progress.skills), ['grammar|k']);
+  assert.ok(progress.seen.has('t2-150'));
+});
+test('the daily plan is limited, takes the oldest kinds first, and finishes started rounds', () => {
+  const misses = Array.from({ length: 12 }, (_, i) => miss(i < 11 ? 2 : 1, { kind: `k${i}`, question: `t1-${101 + i}` })), today = '2027-01-03';
+  const plan = dailyPlan(computeProgress(misses), misses, today);
+  assert.deepEqual([plan.total, plan.rounds.length, plan.waiting, plan.rounds[0].skill], [20, 10, 2, 'grammar|k11']);
+  const later = [...misses, fresh(3, true, { skill: 'grammar|k11' })];
+  assert.deepEqual([dailyPlan(computeProgress(later), later, today).rounds[0], dailyPlan(computeProgress(later), later, today).total], [{ skill: 'grammar|k11', count: 1 }, 19]);
+  assert.equal(dailyPlan(computeProgress(misses), misses, '2027-01-01').total, 0);
+});
+test('the daily plan alternates grammar and reading', () => {
+  const misses = ['a', 'b', 'c'].flatMap((kind, i) => [miss(1, { kind, question: `t1-${101 + i}` }), ...(i ? [] : [miss(1, { kind, part: 7, question: 't1-150' })])]);
+  assert.deepEqual(dailyPlan(computeProgress(misses), misses, '2027-01-02').rounds.map((x) => x.skill), ['grammar|a', 'reading|a', 'grammar|b', 'grammar|c']);
 });
 test('arrival order and duplicates do not change the result', () => {
-  const log = [answer(1, false), answer(2, true), answer(5, true)];
+  const log = [miss(1), fresh(2), fresh(2, true, { t: at(2, 10) })];
   assert.deepEqual(computeProgress([log[2], log[0], log[1], log[0]]), computeProgress(log));
 });
 test('scores come from the latest attempt; a test is mastered with 100 answers and no open miss', () => {
@@ -44,16 +69,14 @@ test('scores come from the latest attempt; a test is mastered with 100 answers a
   assert.equal(computeProgress(run('a', 1, -1).slice(1)).tests.t1.mastered, false);
 });
 test('an unfinished step-by-step run has no score, but its misses are scheduled', () => {
-  const miss = answer(1, false, { attempt: 'b', mode: 'steps' });
-  assert.deepEqual(computeProgress([miss]).tests.t1.parts, {});
-  assert.equal(state(miss).due, '2027-01-02');
-  assert.equal(computeProgress([miss, submit('b')]).tests.t1.parts[5].total, 1);
+  const run = miss(1, { attempt: 'b' });
+  assert.deepEqual(computeProgress([run]).tests.t1.parts, {});
+  assert.equal(state(run).due, '2027-01-02');
+  assert.equal(computeProgress([run, submit('b')]).tests.t1.parts[5].total, 1);
 });
-test('drafts disappear once submitted or discarded; due list and dates', () => {
+test('drafts disappear once submitted or discarded; dates', () => {
   const draft = (attempt: string, extra: Partial<DraftEvent> = {}): DraftEvent => ({ id: `draft-${attempt}`, t: at(1), type: 'draft', device: 'd', attempt, test: 't1', part: 5, answers: {}, times: {}, position: 0, ...extra });
   const { drafts } = computeProgress([draft('a'), draft('b', { discarded: true }), draft('c'), submit('c')]);
   assert.deepEqual(drafts.map((d) => d.attempt), ['a']);
-  const progress = computeProgress([answer(1, false)]);
-  assert.deepEqual([dueQuestions(progress, '2027-01-01'), dueQuestions(progress, '2027-01-02')], [[], ['t1-101']]);
   assert.deepEqual([addDays('2026-12-31', 1), dayOf(at(3, 23))], ['2027-01-01', '2027-01-03']);
 });

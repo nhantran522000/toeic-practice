@@ -123,7 +123,7 @@ function ColorStage({ question, bar, trail, colors, steps, lap, onNext, onDone }
   );
 }
 
-function ClueStage({ group, question, bar, trail, search, colors, steps, lap, onNext, onDone }: StageProps & { onDone: (clue: StepLog['clue']) => void }) {
+export function ClueStage({ group, question, bar, trail, search, colors, steps, lap, onNext, onDone, solution }: StageProps & { onDone: (clue: StepLog['clue']) => void; solution?: ReactNode }) {
   const { part } = group, { text, units, clues } = search, result = steps.clue;
   const [tapped, setTapped] = useState(new Set<number>());
   const toggle = (unit: number) => {
@@ -153,7 +153,7 @@ function ClueStage({ group, question, bar, trail, search, colors, steps, lap, on
         {part === 5 ? <Sentence text={text} decorations={decorations} /> : <Prompt question={question} />}
         {result && <Notice good={result.correct}>{result.correct ? 'Đúng chỗ.' : 'Chưa đúng chỗ, đã gạch lại giúp bạn.'}</Notice>}
         {result && part !== 5 && <ClueList search={search} />}
-        <PlainOptions question={question} />
+        {result && solution ? solution : <PlainOptions question={question} />}
       </div>
       {part !== 5 && <Passage text={text} decorations={decorations} className={part === 6 ? 'words' : 'sentences'} />}
     </Frame>
@@ -242,7 +242,7 @@ export function StepsTest({ run: { attempt, test: testId, part }, test, onHome, 
       ...base(), id: `draft-${attempt}`, type: 'draft', style: 'steps', test: testId, part, position: 0,
       answers: Object.fromEntries(all.map((e) => [numberOf(e), e.choice])), times: { 0: sum(all.map((e) => e.seconds)) },
     });
-    return result.correct ? 'Đúng.' : 'Chưa đúng. Câu này sẽ quay lại từ ngày mai.';
+    return result.correct ? 'Đúng.' : 'Chưa đúng. Từ ngày mai bạn sẽ luyện câu mới cùng dạng.';
   };
   return (
     <AskInSteps key={question.n} group={group} question={question} onGraded={save} onNext={() => setPosition(nextQuestion())} onFinish={finish}
