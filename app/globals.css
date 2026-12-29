@@ -49,3 +49,5 @@ mark{color:inherit;background:none;border-radius:3px;-webkit-box-decoration-brea
 .more{margin-top:18px}.more>summary{min-height:44px;padding:10px 0;font-weight:650;cursor:pointer}.more .task{margin-top:0;margin-bottom:12px}
 .pairs{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pairs>div{display:grid;gap:10px}.pairs button{min-height:58px;padding:8px 12px;border-radius:14px;box-shadow:inset 0 0 0 1.5px var(--line);font-weight:600;overflow-wrap:anywhere}.pairs [aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--ink);background:var(--sheet)}.pairs button:disabled{background:var(--ok-bg);color:var(--ok);box-shadow:none}
 .game-hint{min-height:96px;margin-top:18px}.game-hint .btn{margin-top:12px}.options button:disabled{opacity:.4}
+/* easiest mode */
+.guide{background:var(--sheet);border-radius:16px;padding:14px 16px;margin-bottom:18px;display:grid;gap:12px}.guide ul{padding-left:20px}.guide .clues{padding-left:0}.finding p{margin-top:2px}.guide .finding{padding-bottom:12px;border-bottom:1px solid var(--line)}.guide .finding:last-child{padding-bottom:0;border-bottom:0}.solution .finding{margin-top:10px}

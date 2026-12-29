@@ -24,7 +24,7 @@ export function summarise(events: LogEvent[], loadTest: (id: string) => Test, da
     `${answers.length} answers, ${recent.length} in the last ${days} days. To practise today: ${plan.total} questions. Kinds being learned: ${states.filter((s) => !s.mastered).length}. Mastered after a miss: ${states.filter((s) => s.mastered).length}.`,
     '\n# Submitted',
     ...events.filter((e) => e.type === 'submit').sort((a, b) => a.t - b.t)
-      .map((e) => `${dayOf(e.t)} ${e.test} ${e.part === 'all' ? 'full test' : `Part ${e.part}`}${e.style ? { steps: ', step by step', easy: ', easy mode with all hints' }[e.style] : ''}: ${e.correct}/${e.total}, ${Math.round(e.seconds / 60)} min (${e.device})`),
+      .map((e) => `${dayOf(e.t)} ${e.test} ${e.part === 'all' ? 'full test' : `Part ${e.part}`}${e.style ? { steps: ', step by step', easy: ', easy mode with hints' }[e.style] : ''}: ${e.correct}/${e.total}, ${Math.round(e.seconds / 60)} min (${e.device})`),
     '\n# By question kind (tests only)',
   ];
 
@@ -58,6 +58,12 @@ export function summarise(events: LogEvent[], loadTest: (id: string) => Test, da
   for (const game of ['match', 'duel'] as const) {
     const list = played.filter((e) => e.game === game);
     if (list.length) lines.push(`${game}: ${list.filter((e) => e.firstTry).length}/${list.length} at the first try, ${Math.round(list.reduce((sum, e) => sum + e.seconds, 0) / list.length)}s average. Missed: ${tally(list.flatMap((e) => (e.firstTry ? [] : e.item)))}`);
+  }
+
+  const easy = recent.filter((e) => e.mode === 'easy' && e.hints !== undefined);
+  if (easy.length) {
+    lines.push(`\n# Easiest mode, last ${days} days: right/answered by number of hint steps opened (5 = all)`);
+    for (const n of [0, 1, 2, 3, 4, 5]) { const list = easy.filter((e) => e.hints === n); if (list.length) lines.push(`${n} steps: ${list.filter((e) => e.correct).length}/${list.length}`); }
   }
 
   const stepped = recent.filter((e) => e.steps && e.mode !== 'find');

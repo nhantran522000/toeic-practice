@@ -14,7 +14,7 @@ import { English, Passage, PlainOptions, Prompt, Sentence, Solution, highlight, 
 
 const COLORS: Color[] = ['y', 'b', 'g', 'p'];
 type StageName = 'kind' | 'color' | 'clue' | 'choose';
-export type Graded = Pick<AnswerEvent, 'choice' | 'correct' | 'seconds' | 'steps'>;
+export type Graded = Pick<AnswerEvent, 'choice' | 'correct' | 'seconds' | 'steps' | 'hints'>;
 
 export interface AskProps {
   group: Group; question: Question; bar: BarProps;
@@ -216,7 +216,7 @@ function Review({ group, question, bar, steps, choice, correct, message, onNext,
   );
 }
 
-/** One part of a test, question by question: step by step, or with every hint shown. Answers are saved one by one, so it can be resumed on any device. */
+/** One part of a test, question by question: graded step by step, or with hints on request. Answers are saved one by one, so it can be resumed on any device. */
 export function StepsTest({ run: { attempt, test: testId, part, style = 'steps' }, test, onHome, onResults }: { run: Run; test: Test; onHome: () => void; onResults: (attempt: string) => void }) {
   const queue = test.groups.filter((g) => g.part === part).flatMap((g) => g.questions.map((q): [Group, Question] => [g, q]));
   const answers = () => allEvents().filter((e): e is AnswerEvent => e.type === 'answer' && e.attempt === attempt);
@@ -243,7 +243,7 @@ export function StepsTest({ run: { attempt, test: testId, part, style = 'steps' 
       ...base(), id: `draft-${attempt}`, type: 'draft', style, test: testId, part, position: 0,
       answers: Object.fromEntries(all.map((e) => [numberOf(e), e.choice])), times: { 0: sum(all.map((e) => e.seconds)) },
     });
-    if (style === 'easy') return result.correct ? 'Đúng.' : 'Chưa đúng, xem lại một chút rồi qua câu tiếp nhé.';
+    if (style === 'easy') return !result.correct ? 'Chưa đúng, xem lại một chút rồi qua câu tiếp nhé.' : result.hints ? 'Đúng.' : 'Đúng, tự làm không cần gợi ý!';
     return result.correct ? 'Đúng.' : 'Chưa đúng. Từ ngày mai bạn sẽ luyện câu mới cùng dạng.';
   };
   const Ask = style === 'easy' ? AskEasy : AskInSteps;

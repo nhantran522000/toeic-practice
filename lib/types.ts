@@ -23,11 +23,12 @@ export interface StepLog {
 interface BaseEvent { id: string; t: number; device: string; attempt: string }
 /** Modes answered one question at a time; a test without a style is a mock exam. */
 export type Style = 'steps' | 'easy';
-/** `easy`: every hint shown, so it never counts as a score. `similar`: a fresh question of a missed kind. `find`: evidence search only. `review`: the same question again, no longer used. */
+/** `easy`: hints on request, so it never counts as a score. `similar`: a fresh question of a missed kind. `find`: evidence search only. `review`: the same question again, no longer used. */
 export type Mode = 'exam' | 'steps' | 'easy' | 'similar' | 'find' | 'retry' | 'review';
 export interface AnswerEvent extends BaseEvent {
   type: 'answer'; mode: Mode; question: string; part: Part; kind: string;
   choice: number | null; correct: boolean; seconds: number; steps?: StepLog;
+  hints?: number; // easiest mode: how many times the next step was opened
   skill?: string; // the missed kind being practised
   fullPassage?: boolean; // the learner opened the whole passage instead of the excerpt
 }
