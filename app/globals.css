@@ -52,4 +52,4 @@ mark{color:inherit;background:none;border-radius:3px;-webkit-box-decoration-brea
 /* easiest mode: notes beside the question on wide screens, below it on phones */
 .notes{margin-top:18px;border-left:4px solid var(--rose);padding-left:16px;scroll-margin-bottom:140px}.notes section+section{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}.notes p{margin-top:6px}.notes h2{font-size:17px}
 .notes .formula{font-weight:700;font-size:18px;color:var(--rose)}
-@media(min-width:900px){.work.noted{max-width:1100px;display:grid;grid-template-columns:1fr 340px;gap:36px;align-items:start}.work.noted .notes{margin-top:0}}
+@media(max-width:899px){.work.noted .notes{margin-bottom:60px}}@media(min-width:900px){.work.noted{max-width:1100px;display:grid;grid-template-columns:1fr 340px;gap:36px;align-items:start}.work.noted .notes{margin-top:0}}
