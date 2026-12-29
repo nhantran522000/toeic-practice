@@ -49,11 +49,7 @@ mark{color:inherit;background:none;border-radius:3px;-webkit-box-decoration-brea
 .more{margin-top:18px}.more>summary{min-height:44px;padding:10px 0;font-weight:650;cursor:pointer}.more .task{margin-top:0;margin-bottom:12px}
 .pairs{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pairs>div{display:grid;gap:10px}.pairs button{min-height:58px;padding:8px 12px;border-radius:14px;box-shadow:inset 0 0 0 1.5px var(--line);font-weight:600;overflow-wrap:anywhere}.pairs [aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--ink);background:var(--sheet)}.pairs button:disabled{background:var(--ok-bg);color:var(--ok);box-shadow:none}
 .game-hint{min-height:96px;margin-top:18px}.game-hint .btn{margin-top:12px}.options button:disabled{opacity:.4}
-/* easiest mode; the guide is driver.js */
-.guide .tip{border-top:1px solid var(--line);padding-top:8px;margin-top:10px!important}
-.guide .formula{font-weight:700;font-size:18px;color:var(--rose)}
-.driver-popover.guide{background:var(--bg);color:var(--ink);font-family:inherit;border-radius:16px;padding:16px;min-width:0;width:360px;max-width:calc(100vw - 24px);max-height:70dvh;overflow:auto;box-shadow:0 0 0 1.5px var(--line),0 8px 30px #0006}
-.guide .driver-popover-title{font-size:17px;padding-right:76px}.guide .driver-popover-description{font-size:16px}.guide .driver-popover-description p{margin-top:6px}.guide .driver-popover-description .dim{font-size:14px}
-.guide .driver-popover-close-btn{width:auto;height:44px;line-height:44px;padding:0 16px;top:6px;font-size:14px;font-weight:650;color:var(--rose)}.guide .driver-popover-close-btn:hover{color:var(--ink)}
-.guide .driver-popover-footer{gap:10px}.guide .driver-popover-progress-text{color:var(--dim)}.guide .driver-popover-navigation-btns{gap:8px}.guide .driver-popover-navigation-btns button{margin:0;min-height:44px;padding:0 16px;font-size:16px;font-weight:650;border-radius:12px;background:var(--sheet);color:var(--ink);border:0}.guide .driver-popover-navigation-btns .driver-popover-next-btn{background:var(--ink);color:var(--bg)}
-.guide button:focus-visible{outline:3px solid var(--rose);outline-offset:2px}.driver-popover-arrow{border-color:var(--bg)}
+/* easiest mode: notes beside the question on wide screens, below it on phones */
+.notes{margin-top:18px;border-left:4px solid var(--rose);padding-left:16px;scroll-margin-bottom:140px}.notes section+section{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}.notes p{margin-top:6px}.notes h2{font-size:17px}
+.notes .formula{font-weight:700;font-size:18px;color:var(--rose)}
+@media(min-width:900px){.work.noted{max-width:1100px;display:grid;grid-template-columns:1fr 340px;gap:36px;align-items:start}.work.noted .notes{margin-top:0}}

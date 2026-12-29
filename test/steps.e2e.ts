@@ -80,29 +80,23 @@ async function walkEasy(part: Part, device: Device) {
   await startPart(page, part, 'easy');
   for (const [i, q] of queue.entries()) {
     await page.waitForSelector(`[data-question="${q.n}"]`);
-    assert.equal(await page.locator('.options small, .options .dropped, mark, .driver-popover').count(), 0, 'starts like the real test');
+    assert.equal(await page.locator('.options small, .options .dropped, mark, .notes').count(), 0, 'starts like the real test');
     const { steps } = guideFor(q, part);
-    if (i < 2) await page.click('[data-guide]');
-    if (i < 2) for (const [n, step] of steps.entries()) {
-      if (n && i) break;
-      if (n) await page.click('.driver-popover-next-btn');
-      await page.waitForSelector(`.driver-popover:has-text("${n + 1}/2")`);
-      const text = (await page.textContent('.driver-popover'))!;
+    for (const [n, step] of steps.entries()) {
+      if (n >= 2 - i) break; // both steps, one step, then no help
+      await page.click('[data-guide]');
+      await page.waitForSelector(`.notes section:nth-of-type(${n + 1})`);
+      const text = (await page.textContent(`.notes section:nth-of-type(${n + 1})`))!;
       for (const line of [step.title, step.formula ?? '', ...step.lines, step.tip ?? '']) assert.ok(text.includes(line), line);
-      assert.equal(await page.locator('.driver-active-element').count(), 1, 'points at something');
       assert.equal(await page.locator('.options .dropped').count(), n ? 3 : 0);
-      await page.waitForTimeout(500); // the popover has settled
-      assert.ok(await page.evaluate(() => { const r = document.querySelector('.driver-popover')!.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }), `popover on screen: ${step.title}`);
+      await page.waitForTimeout(500); // the scroll has settled
+      assert.ok(await page.evaluate(() => { const r = [...document.querySelectorAll('.notes section')].at(-1)!.getBoundingClientRect(); return r.top >= 0 && r.bottom <= document.querySelector('.bottombar')!.getBoundingClientRect().top; }), `note in view: ${step.title}`);
       await fits(page, `easy ${part}, ${step.title}`);
       await shot(page, `easy-${part}-${n}`);
     }
-    if (i === 0) await page.click('.driver-popover-next-btn');
-    else {
-      if (i === 1) { await page.click('.driver-popover-close-btn'); await page.waitForSelector('.driver-popover', { state: 'detached' }); }
-      await page.click(`[data-option="${i === 1 ? (q.answer + 1) % q.options.length : q.answer}"]`);
-    }
+    if (i === 0) await page.click('[data-guide]');
+    else await page.click(`[data-option="${i === 1 ? (q.answer + 1) % q.options.length : q.answer}"]`);
     await page.waitForSelector(i === 1 ? '.notice.bad' : '.notice.good');
-    assert.equal(await page.locator('.driver-popover, .driver-overlay').count(), 0, 'the guide is gone');
     assert.equal(await page.locator('.solution ol').count(), i ? 1 : 0, 'the steps are not repeated after the guide');
     if (!i && queue.length > 1) { await page.click('[data-leave]'); await page.click('[data-draft]'); } else await page.click(i === queue.length - 1 ? '[data-finish]' : '[data-next]');
   }
