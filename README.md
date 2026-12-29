@@ -61,6 +61,7 @@ The app is one static page that runs entirely in the browser, because it has to 
 | `lib/rules.ts`, `lib/grading.ts` | Practice schedule and step grading, no DOM |
 | `lib/practice.ts` | Picks fresh questions and cuts passages down to the evidence |
 | `lib/games.ts` | Choice of words and questions for the games |
+| `lib/voice.ts` | Choice of a natural voice for reading aloud |
 | `lib/words.ts` | Dictionary lookups and the choice of warm-up words |
 | `lib/store.ts` | Local log in IndexedDB, and sync |
 | `lib/event-log.ts` | SQLite storage and daily backups |

@@ -2,6 +2,7 @@
 import { extraTest } from './extra-questions.ts';
 import { splitId } from './rules.ts';
 import { allEvents } from './store.ts';
+import { pickVoice } from './voice.ts';
 import type { Dictionary } from './words.ts';
 import type { AnswerEvent, Color, Group, Part, Question, Test, TestEntry } from './types.ts';
 
@@ -50,11 +51,17 @@ let words: Promise<Dictionary> | undefined;
 export function loadWords(): Promise<Dictionary> {
   return (words ??= fetch('/tests/words.json').then((res) => (res.ok ? res.json() : {}), () => { words = undefined; return {}; }));
 }
-export const canSpeak = () => 'speechSynthesis' in window;
+const voice = () => ('speechSynthesis' in window ? pickVoice(speechSynthesis.getVoices()) : undefined);
+if (typeof window !== 'undefined') voice(); // the first call only starts loading the list
+/** Also true while the list is still loading, so the buttons don't appear late. */
+export const canSpeak = () => 'speechSynthesis' in window && (speechSynthesis.getVoices().length === 0 || voice() !== undefined);
 export function speak(text: string) {
+  const natural = voice();
+  if (!natural) return;
   const speech = new SpeechSynthesisUtterance(text);
-  speech.lang = 'en-US';
-  speech.rate = 0.85;
+  speech.voice = natural;
+  speech.lang = natural.lang;
+  speech.rate = 0.9;
   speechSynthesis.cancel();
   speechSynthesis.speak(speech);
 }
