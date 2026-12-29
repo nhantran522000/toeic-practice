@@ -65,11 +65,35 @@ async function walk(part: Part, device: Device) {
   assert.equal(await page.textContent('.score'), `${queue.length - 1}/${queue.length}`);
   assert.match(await page.textContent('.page') ?? '', /Vì sao sai/);
   await check('results');
-  const stored = async () => (await app.events()).filter((e): e is AnswerEvent => e.type === 'answer' && e.part === part);
+  const stored = async () => (await app.events()).filter((e): e is AnswerEvent => e.type === 'answer' && e.mode === 'steps' && e.part === part);
   await until(async () => (await stored()).length === queue.length, 'sync');
   const steps = (await stored()).find((e) => !e.correct)!.steps!;
   assert.deepEqual([steps.kind!.correct, steps.eliminate.wrong, steps.meaning], [false, true, true]);
   done(`Part ${part}: every step is graded, resumable and recorded`);
 }
-await Promise.all([walk(5, PHONE), walk(6, DESKTOP), walk(7, PHONE)]);
+
+/** The easiest mode: every hint but the answer. The first question is answered wrong, then the run is resumed. */
+async function walkEasy(part: Part, device: Device) {
+  const { page } = await app.open(device), queue = groups.filter((g) => g.part === part).flatMap((g) => g.questions).slice(0, LIMIT);
+  await page.goto(app.url);
+  await startPart(page, part, 'easy');
+  for (const [i, q] of queue.entries()) {
+    await page.waitForSelector(`[data-question="${q.n}"]`);
+    assert.equal(await page.locator('.options small').count(), 4);
+    assert.equal(await page.locator('.options .dropped').count(), 2);
+    assert.equal(await page.isDisabled(`[data-option="${q.answer}"]`), false);
+    assert.ok(!(await page.textContent('#app'))!.includes(q.explanation), 'the answer is not shown yet');
+    await fits(page, `easy ${part}`);
+    if (!i) await shot(page, `easy-${part}`);
+    const left = (await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-option]:not(.dropped)')].map((b) => Number(b.dataset.option))));
+    await page.click(`[data-option="${i ? q.answer : left.find((o) => o !== q.answer)}"]`);
+    await page.waitForSelector(i ? '.notice.good' : '.notice.bad');
+    if (!i) await shot(page, `easy-${part}-solution`);
+    if (!i && queue.length > 1) { await page.click('[data-leave]'); await page.click('[data-draft]'); } else await page.click(i === queue.length - 1 ? '[data-finish]' : '[data-next]');
+  }
+  await page.waitForSelector('.score');
+  assert.equal(await page.textContent('.score'), `${queue.length - 1}/${queue.length}`);
+  done(`Part ${part}: the easiest mode shows every hint but the answer`);
+}
+await Promise.all([walk(5, PHONE), walk(6, DESKTOP), walk(7, PHONE), walkEasy(5, PHONE), walkEasy(6, DESKTOP), walkEasy(7, PHONE)]);
 await app.finish();

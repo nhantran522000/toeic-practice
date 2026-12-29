@@ -69,7 +69,7 @@ export async function until(check: () => Promise<boolean>, what: string) {
 }
 export const fits = async (page: Page, what: string) => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `horizontal overflow: ${what}`);
 export const shot = async (page: Page, name: string) => { if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `${name}.png`) }); };
-export async function startPart(page: Page, part: Part, mode: 'steps' | 'exam') {
+export async function startPart(page: Page, part: Part, mode: 'easy' | 'steps' | 'exam') {
   await page.click(`[data-test="${firstTest.id}"]`);
   await page.click(`[data-mode="${mode}"]`);
   await page.click(`[data-start="${part}"]`);

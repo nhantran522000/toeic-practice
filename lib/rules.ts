@@ -73,7 +73,7 @@ function recordTestAnswer(tests: Progress['tests'], e: AnswerEvent, submitted: S
 }
 
 function recordSkill({ skills, openMisses }: Progress, e: AnswerEvent) {
-  if (e.mode === 'retry' || e.mode === 'find') return;
+  if (e.mode === 'retry' || e.mode === 'find' || e.mode === 'easy') return;
   const today = dayOf(e.t), skill = e.skill ?? skillOf(e.kind, e.part), state = skills[skill];
   if (!e.correct) {
     skills[skill] = { level: 0, streak: 0, due: addDays(today, INTERVALS[0]), misses: (state?.misses || 0) + 1, mastered: false };

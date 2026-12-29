@@ -63,7 +63,7 @@ export function App() {
   if (!index) return <Loading />;
   if (index === 'error') return <LoadError onHome={() => location.reload()} />;
   // A mock exam has no dictionary, and word cards and pairs must not give the meaning away.
-  const lookup = screen.name !== 'home' && screen.name !== 'words' && !(screen.name === 'game' && screen.game === 'match') && !(screen.name === 'run' && screen.run.style !== 'steps');
+  const lookup = screen.name !== 'home' && screen.name !== 'words' && !(screen.name === 'game' && screen.game === 'match') && !(screen.name === 'run' && !screen.run.style);
   return <>{content(index)}{lookup && <WordLookup />}</>;
 
   function content(index: TestEntry[]) { switch (screen.name) {
@@ -75,7 +75,7 @@ export function App() {
     case 'retry': return <RetrySession questions={screen.questions} onHome={goHome} />;
     case 'results': return <Results attempt={screen.attempt} onHome={goHome} onRetry={(questions) => setScreen({ name: 'retry', questions })} />;
     case 'run': {
-      const { run } = screen, Mode = run.style === 'steps' ? StepsTest : Exam;
+      const { run } = screen, Mode = run.style ? StepsTest : Exam;
       return <WithTest id={run.test} onHome={goHome}>{(test) => <Mode run={run} test={test} onHome={goHome} onResults={showResults} />}</WithTest>;
     }
   } }

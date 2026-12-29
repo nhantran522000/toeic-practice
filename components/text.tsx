@@ -86,6 +86,13 @@ export const Passage = memo(function Passage({ text, decorations, className = ''
     </div>
   );
 });
+/** A passage that may be cut down to the evidence, with a button to see all of it. */
+export const Source = ({ text, full, onToggle, decorations }: { text: string; full: boolean; onToggle?: () => void; decorations?: Decoration[] }) => (
+  <div className="source">
+    {onToggle && <p className="dim small row between">{full ? 'Cả bài' : 'Đoạn trích quanh bằng chứng'}<button data-full onClick={onToggle}>{full ? 'Xem đoạn trích' : 'Xem cả bài'}</button></p>}
+    <Passage text={text} decorations={decorations} />
+  </div>
+);
 /** Marks that belong to the passage; those found in the question text are shown there instead. */
 export const passageMarks = (question: Question, marks: Highlight[] = question.marks) => marks.filter((m) => !question.text.includes(m.text));
 

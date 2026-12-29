@@ -9,7 +9,7 @@ import type { Group, Question, TestEntry } from '../lib/types.ts';
 import { Frame, LoadError, Loading, Notice, WithTest, type BarProps } from './frame.tsx';
 import { useKeys, useScrollTop, useStopwatch } from './hooks.ts';
 import { AskInSteps, type Graded } from './steps.tsx';
-import { OptionButtons, Passage, Prompt, Solution, highlight, passageMarks } from './text.tsx';
+import { OptionButtons, Prompt, Solution, Source, highlight, passageMarks } from './text.tsx';
 
 /** `skill` is set for a fresh question and missing for a retry. Retries of fresh questions keep the excerpt. */
 interface Item { id: string; skill?: string; short: boolean }
@@ -101,12 +101,7 @@ function DirectAnswer({ skill, group, shown, question, bar, onSave, onNext }: Di
   useKeys((key) => {
     if (result) { if (key === 'Enter' || key === 'ArrowRight') onNext(); } else if (key.length === 1 && 'abcd'.includes(key)) void choose('abcd'.indexOf(key));
   });
-  const source = passage && (
-    <div className="source">
-      {isExcerpt && <p className="dim small row between">{full ? 'Cả bài' : 'Đoạn trích quanh bằng chứng'}<button data-full onClick={() => setFull(!full)}>{full ? 'Xem đoạn trích' : 'Xem cả bài'}</button></p>}
-      <Passage text={passage} decorations={result && highlight(passage, passageMarks(question))} />
-    </div>
-  );
+  const source = passage && <Source text={passage} full={full} onToggle={isExcerpt ? () => setFull(!full) : undefined} decorations={result && highlight(passage, passageMarks(question))} />;
 
   if (!result) {
     return (

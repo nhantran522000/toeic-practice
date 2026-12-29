@@ -21,8 +21,10 @@ export interface StepLog {
 }
 
 interface BaseEvent { id: string; t: number; device: string; attempt: string }
-/** `similar`: a fresh question of a missed kind. `find`: evidence search only. `review`: the same question again, no longer used. */
-export type Mode = 'exam' | 'steps' | 'similar' | 'find' | 'retry' | 'review';
+/** Modes answered one question at a time; a test without a style is a mock exam. */
+export type Style = 'steps' | 'easy';
+/** `easy`: every hint shown, so it never counts as a score. `similar`: a fresh question of a missed kind. `find`: evidence search only. `review`: the same question again, no longer used. */
+export type Mode = 'exam' | 'steps' | 'easy' | 'similar' | 'find' | 'retry' | 'review';
 export interface AnswerEvent extends BaseEvent {
   type: 'answer'; mode: Mode; question: string; part: Part; kind: string;
   choice: number | null; correct: boolean; seconds: number; steps?: StepLog;
@@ -30,11 +32,11 @@ export interface AnswerEvent extends BaseEvent {
   fullPassage?: boolean; // the learner opened the whole passage instead of the excerpt
 }
 export interface SubmitEvent extends BaseEvent {
-  type: 'submit'; test: string; part: Part | 'all'; correct: number; total: number; seconds: number; style?: 'steps';
+  type: 'submit'; test: string; part: Part | 'all'; correct: number; total: number; seconds: number; style?: Style;
 }
 export interface DraftEvent extends BaseEvent {
   type: 'draft'; test: string; part: Part | 'all'; answers: Record<string, number | null>;
-  times: Record<string, number>; position: number; style?: 'steps'; discarded?: boolean;
+  times: Record<string, number>; position: number; style?: Style; discarded?: boolean;
 }
 /** A word looked up while working. */
 export interface LookupEvent extends BaseEvent { type: 'lookup'; word: string; sentence: string; found: boolean }

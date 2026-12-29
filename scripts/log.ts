@@ -24,7 +24,7 @@ export function summarise(events: LogEvent[], loadTest: (id: string) => Test, da
     `${answers.length} answers, ${recent.length} in the last ${days} days. To practise today: ${plan.total} questions. Kinds being learned: ${states.filter((s) => !s.mastered).length}. Mastered after a miss: ${states.filter((s) => s.mastered).length}.`,
     '\n# Submitted',
     ...events.filter((e) => e.type === 'submit').sort((a, b) => a.t - b.t)
-      .map((e) => `${dayOf(e.t)} ${e.test} ${e.part === 'all' ? 'full test' : `Part ${e.part}`}${e.style === 'steps' ? ', step by step' : ''}: ${e.correct}/${e.total}, ${Math.round(e.seconds / 60)} min (${e.device})`),
+      .map((e) => `${dayOf(e.t)} ${e.test} ${e.part === 'all' ? 'full test' : `Part ${e.part}`}${e.style ? { steps: ', step by step', easy: ', easy mode with all hints' }[e.style] : ''}: ${e.correct}/${e.total}, ${Math.round(e.seconds / 60)} min (${e.device})`),
     '\n# By question kind (tests only)',
   ];
 

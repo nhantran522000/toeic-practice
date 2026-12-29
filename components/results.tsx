@@ -32,7 +32,7 @@ export function Results({ attempt, onHome, onRetry }: { attempt: string; onHome:
           {wrong.length ? (
             <>
               <button className="btn" data-retry onClick={() => onRetry(wrong.map((e) => e.question))}>Làm lại {wrong.length} câu sai</button>
-              <p className="dim small" style={{ marginTop: 8 }}>Từ ngày mai app đưa câu mới cùng dạng, cho tới khi bạn thạo dạng đó.</p>
+              {submit?.style !== 'easy' && <p className="dim small" style={{ marginTop: 8 }}>Từ ngày mai app đưa câu mới cùng dạng, cho tới khi bạn thạo dạng đó.</p>}
               <WeakKinds answers={answers} />
               <h2>Câu sai</h2>
               {wrong.map((e) => <Item key={e.id} answer={e} test={test} />)}

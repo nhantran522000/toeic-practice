@@ -4,7 +4,7 @@ import { DAILY_LIMIT, computeProgress, dailyPlan, dayOf, splitId, type DailyPlan
 import type { Snapshot } from '../lib/store.ts';
 import { PIECES, pictureOf, roundsPlayed } from '../lib/games.ts';
 import { WORDS_PER_DAY } from '../lib/words.ts';
-import type { DraftEvent, LogEvent, Part, TestEntry } from '../lib/types.ts';
+import type { DraftEvent, LogEvent, Part, Style, TestEntry } from '../lib/types.ts';
 import { GAMES, gameName, type Game } from './games.tsx';
 import { useScrollTop, useStore } from './hooks.ts';
 import { Picture } from './picture.tsx';
@@ -35,7 +35,7 @@ export function Home({ index, onRun, onPractise, onFind, onWords, onGame, onResu
       <Practice progress={progress} events={store.events} onPractise={onPractise} onFind={onFind} onWords={onWords} />
       {progress.drafts.slice(0, 3).map((d) => (
         <button key={d.attempt} className="task" data-draft={d.attempt} onClick={() => onRun(d)}>
-          <span><b>Làm tiếp {titleOf(d.test)}</b><span className="dim small num">{PART_NAMES[d.part]}{d.style === 'steps' ? ', từng bước' : ', thi thử'} · đã chọn {Object.keys(d.answers).length} câu · {clock(sum(Object.values(d.times)))}</span></span>
+          <span><b>Làm tiếp {titleOf(d.test)}</b><span className="dim small num">{PART_NAMES[d.part]}, {MODES[d.style ?? 'exam'].name.toLowerCase()} · đã chọn {Object.keys(d.answers).length} câu · {clock(sum(Object.values(d.times)))}</span></span>
           <span className="arrow">›</span>
         </button>
       ))}
@@ -114,17 +114,24 @@ function TestRow({ open, onToggle, ...row }: RowProps & { open: boolean; onToggl
   );
 }
 
+type ModeName = Style | 'exam';
+const MODES: Record<ModeName, { name: string; note: string }> = {
+  easy: { name: 'Dễ nhất', note: 'Có sẵn gợi ý, nghĩa, tô màu và loại bớt 2 đáp án. Bạn chỉ chọn 1 trong 2. Không tính điểm.' },
+  steps: { name: 'Từng bước', note: 'Đoán dạng, tìm dấu hiệu, loại đáp án, rồi xem giải ngay từng câu.' },
+  exam: { name: 'Thi thử', note: 'Có đồng hồ, nộp bài xong mới biết đúng sai.' },
+};
+
 function Parts({ test, progress, onRun, onResults }: RowProps) {
-  const [steps, setSteps] = useState(() => settings.stepByStep), [coloring, setColoring] = useState(() => settings.coloring);
+  const [mode, setMode] = useState(() => settings.mode), [coloring, setColoring] = useState(() => settings.coloring);
   const learning = new Set(Object.entries(progress.openMisses).filter(([id]) => splitId(id)[0] === test.id).map(([, skill]) => skill)).size;
-  const start = (part: Part | 'all') => onRun({ attempt: crypto.randomUUID(), test: test.id, part, answers: {}, times: {}, position: 0, ...(steps && { style: 'steps' }) });
-  const choose = (on: boolean) => { settings.stepByStep = on; setSteps(on); };
+  const start = (part: Part | 'all') => onRun({ attempt: crypto.randomUUID(), test: test.id, part, answers: {}, times: {}, position: 0, ...(mode !== 'exam' && { style: mode }) });
+  const choose = (next: ModeName) => { settings.saveMode(next); setMode(next); };
 
   return (
     <div className="parts">
-      <div className="switch"><button data-mode="steps" aria-pressed={steps} onClick={() => choose(true)}>Từng bước</button><button data-mode="exam" aria-pressed={!steps} onClick={() => choose(false)}>Thi thử</button></div>
-      <p className="dim small">{steps ? 'Đoán dạng, tìm dấu hiệu, loại đáp án, rồi xem giải ngay từng câu.' : 'Có đồng hồ, nộp bài xong mới biết đúng sai.'}</p>
-      {steps && <label className="check"><input type="checkbox" checked={coloring} onChange={(e) => { settings.coloring = e.target.checked; setColoring(e.target.checked); }} />Có bước tô từ loại ở Part 5</label>}
+      <div className="switch">{(Object.keys(MODES) as ModeName[]).map((m) => <button key={m} data-mode={m} aria-pressed={m === mode} onClick={() => choose(m)}>{MODES[m].name}</button>)}</div>
+      <p className="dim small">{MODES[mode].note}</p>
+      {mode === 'steps' && <label className="check"><input type="checkbox" checked={coloring} onChange={(e) => { settings.coloring = e.target.checked; setColoring(e.target.checked); }} />Có bước tô từ loại ở Part 5</label>}
       {learning > 0 && <p className="dim small">Còn {learning} dạng sai trong đề này đang luyện.</p>}
       {PARTS.filter((p) => test.counts[p]).map((p) => {
         const score = progress.tests[test.id]?.parts[p];
@@ -136,7 +143,7 @@ function Parts({ test, progress, onRun, onResults }: RowProps) {
           </div>
         );
       })}
-      {!steps && <div className="row"><div><b>Cả đề</b> <span className="dim small">75 phút</span></div><button className="btn" data-start="all" onClick={() => start('all')}>Làm</button></div>}
+      {mode === 'exam' && <div className="row"><div><b>Cả đề</b> <span className="dim small">75 phút</span></div><button className="btn" data-start="all" onClick={() => start('all')}>Làm</button></div>}
     </div>
   );
 }

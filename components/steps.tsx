@@ -5,6 +5,7 @@ import { COLOR_NAMES, LETTERS, device, numberOf, settings, sum } from '../lib/cl
 import { VOCABULARY, cluesFor, expectedColors, gradeClues, gradeColors, kindOf, kindsFor, splitUnits, type ClueSearch } from '../lib/grading.ts';
 import { allEvents, record } from '../lib/store.ts';
 import type { AnswerEvent, Color, Group, Part, Question, StepLog, Test } from '../lib/types.ts';
+import { AskEasy } from './easy.tsx';
 import { Frame, Loading, Notice, type BarProps } from './frame.tsx';
 import type { Run } from './home.tsx';
 import { useKeys, useStopwatch } from './hooks.ts';
@@ -15,7 +16,7 @@ const COLORS: Color[] = ['y', 'b', 'g', 'p'];
 type StageName = 'kind' | 'color' | 'clue' | 'choose';
 export type Graded = Pick<AnswerEvent, 'choice' | 'correct' | 'seconds' | 'steps'>;
 
-interface AskProps {
+export interface AskProps {
   group: Group; question: Question; bar: BarProps;
   /** Records the answer and returns the feedback message. */
   onGraded: (result: Graded) => Promise<string>;
@@ -215,8 +216,8 @@ function Review({ group, question, bar, steps, choice, correct, message, onNext,
   );
 }
 
-/** One part of a test in step-by-step mode. Answers are saved one by one, so it can be resumed on any device. */
-export function StepsTest({ run: { attempt, test: testId, part }, test, onHome, onResults }: { run: Run; test: Test; onHome: () => void; onResults: (attempt: string) => void }) {
+/** One part of a test, question by question: step by step, or with every hint shown. Answers are saved one by one, so it can be resumed on any device. */
+export function StepsTest({ run: { attempt, test: testId, part, style = 'steps' }, test, onHome, onResults }: { run: Run; test: Test; onHome: () => void; onResults: (attempt: string) => void }) {
   const queue = test.groups.filter((g) => g.part === part).flatMap((g) => g.questions.map((q): [Group, Question] => [g, q]));
   const answers = () => allEvents().filter((e): e is AnswerEvent => e.type === 'answer' && e.attempt === attempt);
   const nextQuestion = () => {
@@ -228,7 +229,7 @@ export function StepsTest({ run: { attempt, test: testId, part }, test, onHome, 
 
   const finish = async () => {
     const all = answers();
-    await record({ ...base(), id: `submit-${attempt}`, type: 'submit', style: 'steps', test: testId, part, correct: all.filter((e) => e.correct).length, total: all.length, seconds: Math.round(sum(all.map((e) => e.seconds))) });
+    await record({ ...base(), id: `submit-${attempt}`, type: 'submit', style, test: testId, part, correct: all.filter((e) => e.correct).length, total: all.length, seconds: Math.round(sum(all.map((e) => e.seconds))) });
     onResults(attempt);
   };
   const finished = at < 0, onFinished = useEffectEvent(finish);
@@ -237,15 +238,17 @@ export function StepsTest({ run: { attempt, test: testId, part }, test, onHome, 
 
   const [group, question] = queue[at];
   const save = async (result: Graded) => {
-    const answer: AnswerEvent = { ...base(), id: `${attempt}-${question.n}`, type: 'answer', mode: 'steps', question: `${testId}-${question.n}`, part: group.part, kind: question.kind, ...result }, all = [...answers(), answer];
+    const answer: AnswerEvent = { ...base(), id: `${attempt}-${question.n}`, type: 'answer', mode: style, question: `${testId}-${question.n}`, part: group.part, kind: question.kind, ...result }, all = [...answers(), answer];
     await record(answer, {
-      ...base(), id: `draft-${attempt}`, type: 'draft', style: 'steps', test: testId, part, position: 0,
+      ...base(), id: `draft-${attempt}`, type: 'draft', style, test: testId, part, position: 0,
       answers: Object.fromEntries(all.map((e) => [numberOf(e), e.choice])), times: { 0: sum(all.map((e) => e.seconds)) },
     });
+    if (style === 'easy') return result.correct ? 'Đúng.' : 'Chưa đúng, xem lại một chút rồi qua câu tiếp nhé.';
     return result.correct ? 'Đúng.' : 'Chưa đúng. Từ ngày mai bạn sẽ luyện câu mới cùng dạng.';
   };
+  const Ask = style === 'easy' ? AskEasy : AskInSteps;
   return (
-    <AskInSteps key={question.n} group={group} question={question} onGraded={save} onNext={() => setPosition(nextQuestion())} onFinish={finish}
+    <Ask key={question.n} group={group} question={question} onGraded={save} onNext={() => setPosition(nextQuestion())} onFinish={finish}
       bar={{ left: 'Tạm nghỉ', middle: `Câu ${done + 1}/${queue.length}`, right: done ? `đúng ${right}` : '', onLeave: onHome }} />
   );
 }
