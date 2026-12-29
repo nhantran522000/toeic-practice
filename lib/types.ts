@@ -25,13 +25,10 @@ interface BaseEvent { id: string; t: number; device: string; attempt: string }
 export type Style = 'steps' | 'easy';
 /** `easy`: hints on request, so it never counts as a score. `similar`: a fresh question of a missed kind. `find`: evidence search only. `review`: the same question again, no longer used. */
 export type Mode = 'exam' | 'steps' | 'easy' | 'similar' | 'find' | 'retry' | 'review';
-/** How much the guide of the easiest mode explains: 0 everything, 2 only what to ask yourself. */
-export type GuideLevel = 0 | 1 | 2;
 export interface AnswerEvent extends BaseEvent {
   type: 'answer'; mode: Mode; question: string; part: Part; kind: string;
   choice: number | null; correct: boolean; seconds: number; steps?: StepLog;
-  hints?: number; // easiest mode: how far the guide was followed, see `Revealed` in easy.ts
-  level?: GuideLevel; // easiest mode: how detailed the guide was, when it was used
+  hints?: number; // easiest mode: 0 no guide, 1 the clue was shown, 2 the wrong options were crossed out
   skill?: string; // the missed kind being practised
   fullPassage?: boolean; // the learner opened the whole passage instead of the excerpt
 }

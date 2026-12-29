@@ -50,7 +50,8 @@ mark{color:inherit;background:none;border-radius:3px;-webkit-box-decoration-brea
 .pairs{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pairs>div{display:grid;gap:10px}.pairs button{min-height:58px;padding:8px 12px;border-radius:14px;box-shadow:inset 0 0 0 1.5px var(--line);font-weight:600;overflow-wrap:anywhere}.pairs [aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--ink);background:var(--sheet)}.pairs button:disabled{background:var(--ok-bg);color:var(--ok);box-shadow:none}
 .game-hint{min-height:96px;margin-top:18px}.game-hint .btn{margin-top:12px}.options button:disabled{opacity:.4}
 /* easiest mode; the guide is driver.js */
-.finding{margin-top:10px}.finding p{margin-top:2px}.levels{margin-top:22px}
+.guide .tip{border-top:1px solid var(--line);padding-top:8px;margin-top:10px!important}
+.guide .formula{font-weight:700;font-size:18px;color:var(--rose)}
 .driver-popover.guide{background:var(--bg);color:var(--ink);font-family:inherit;border-radius:16px;padding:16px;min-width:0;width:360px;max-width:calc(100vw - 24px);max-height:70dvh;overflow:auto;box-shadow:0 0 0 1.5px var(--line),0 8px 30px #0006}
 .guide .driver-popover-title{font-size:17px;padding-right:76px}.guide .driver-popover-description{font-size:16px}.guide .driver-popover-description p{margin-top:6px}.guide .driver-popover-description .dim{font-size:14px}
 .guide .driver-popover-close-btn{width:auto;height:44px;line-height:44px;padding:0 16px;top:6px;font-size:14px;font-weight:650;color:var(--rose)}.guide .driver-popover-close-btn:hover{color:var(--ink)}

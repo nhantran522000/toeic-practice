@@ -116,7 +116,7 @@ function TestRow({ open, onToggle, ...row }: RowProps & { open: boolean; onToggl
 
 type ModeName = Style | 'exam';
 const MODES: Record<ModeName, { name: string; note: string }> = {
-  easy: { name: 'Dễ nhất', note: 'Lúc đầu như đề thật. Bí thì bấm Hướng dẫn, app chỉ vào từng chỗ và giải thích cách nghĩ. Không tính điểm.' },
+  easy: { name: 'Dễ nhất', note: 'Lúc đầu như đề thật. Bí thì bấm Hướng dẫn, app chỉ dấu hiệu, công thức, rồi loại đáp án sai. Không tính điểm.' },
   steps: { name: 'Từng bước', note: 'Đoán dạng, tìm dấu hiệu, loại đáp án, rồi xem giải ngay từng câu.' },
   exam: { name: 'Thi thử', note: 'Có đồng hồ, nộp bài xong mới biết đúng sai.' },
 };

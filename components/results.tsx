@@ -18,7 +18,7 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => <><
 export function Results({ attempt, onHome, onRetry }: { attempt: string; onHome: () => void; onRetry: (questions: string[]) => void }) {
   const events = useStore().events.filter((e) => e.attempt === attempt), submit = events.find((e): e is SubmitEvent => e.type === 'submit');
   const answers = events.filter((e): e is AnswerEvent => e.type === 'answer').sort((a, b) => numberOf(a) - numberOf(b));
-  const wrong = answers.filter((e) => !e.correct), right = answers.filter((e) => e.correct);
+  const wrong = answers.filter((e) => !e.correct), shown = answers.filter((e) => e.correct && e.hints === 2), right = answers.filter((e) => e.correct && !shown.includes(e)); // shown: the guide gave the answer
   useScrollTop();
   return (
     <WithTest id={splitId(answers[0].question)[0]} onHome={onHome}>
@@ -29,7 +29,7 @@ export function Results({ attempt, onHome, onRetry }: { attempt: string; onHome:
           <p className="score num">{right.length}<small>/{answers.length}</small></p>
           <p className="dim num" style={{ margin: '6px 0 18px' }}>{clock(submit?.seconds ?? 0)}</p>
           <StepStats answers={answers} />
-          {submit?.style === 'easy' && <div className="stats num"><Row label="Đúng, không cần hướng dẫn">{right.filter((e) => e.hints === 0).length} câu</Row><Row label="Đúng nhờ hướng dẫn">{right.filter((e) => e.hints !== 0).length} câu</Row></div>}
+          {submit?.style === 'easy' && <div className="stats num"><Row label="Tự làm đúng">{right.filter((e) => !e.hints).length} câu</Row><Row label="Đúng sau khi xem công thức">{right.filter((e) => e.hints === 1).length} câu</Row><Row label="Xem hết hướng dẫn">{shown.length} câu</Row></div>}
           {wrong.length ? (
             <>
               <button className="btn" data-retry onClick={() => onRetry(wrong.map((e) => e.question))}>Làm lại {wrong.length} câu sai</button>
@@ -38,7 +38,8 @@ export function Results({ attempt, onHome, onRetry }: { attempt: string; onHome:
               <h2>Câu sai</h2>
               {wrong.map((e) => <Item key={e.id} answer={e} test={test} />)}
             </>
-          ) : <p className="notice good">Đúng hết.</p>}
+          ) : !shown.length && <p className="notice good">Đúng hết.</p>}
+          {shown.length > 0 && <details className="item"><summary><b>Xem hết hướng dẫn ({shown.length})</b></summary><div>{shown.map((e) => <Item key={e.id} answer={e} test={test} />)}</div></details>}
           {right.length > 0 && <details className="item"><summary><b>Câu đúng ({right.length})</b></summary><div>{right.map((e) => <Item key={e.id} answer={e} test={test} />)}</div></details>}
         </div>
       )}

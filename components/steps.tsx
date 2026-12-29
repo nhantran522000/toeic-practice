@@ -14,7 +14,7 @@ import { English, Passage, PlainOptions, Prompt, Sentence, Solution, highlight, 
 
 const COLORS: Color[] = ['y', 'b', 'g', 'p'];
 type StageName = 'kind' | 'color' | 'clue' | 'choose';
-export type Graded = Pick<AnswerEvent, 'choice' | 'correct' | 'seconds' | 'steps' | 'hints' | 'level'>;
+export type Graded = Pick<AnswerEvent, 'choice' | 'correct' | 'seconds' | 'steps' | 'hints'>;
 
 export interface AskProps {
   group: Group; question: Question; bar: BarProps;
@@ -217,19 +217,22 @@ function Review({ group, question, bar, steps, choice, correct, message, onNext,
 }
 
 /** One part of a test, question by question: graded step by step, or with hints on request. Answers are saved one by one, so it can be resumed on any device. */
+/** The guide of the easiest mode ends by showing the answer; that is not a point. */
+const byLearner = (e: AnswerEvent) => e.correct && e.hints !== 2;
+
 export function StepsTest({ run: { attempt, test: testId, part, style = 'steps' }, test, onHome, onResults }: { run: Run; test: Test; onHome: () => void; onResults: (attempt: string) => void }) {
   const queue = test.groups.filter((g) => g.part === part).flatMap((g) => g.questions.map((q): [Group, Question] => [g, q]));
   const answers = () => allEvents().filter((e): e is AnswerEvent => e.type === 'answer' && e.attempt === attempt);
   const nextQuestion = () => {
     const done = answers(), numbers = new Set(done.map(numberOf));
-    return { at: queue.findIndex(([, q]) => !numbers.has(q.n)), done: done.length, right: done.filter((e) => e.correct).length };
+    return { at: queue.findIndex(([, q]) => !numbers.has(q.n)), done: done.length, right: done.filter(byLearner).length };
   };
   const [{ at, done, right }, setPosition] = useState(nextQuestion);
   const base = () => ({ t: Date.now(), device: device(), attempt });
 
   const finish = async () => {
     const all = answers();
-    await record({ ...base(), id: `submit-${attempt}`, type: 'submit', style, test: testId, part, correct: all.filter((e) => e.correct).length, total: all.length, seconds: Math.round(sum(all.map((e) => e.seconds))) });
+    await record({ ...base(), id: `submit-${attempt}`, type: 'submit', style, test: testId, part, correct: all.filter(byLearner).length, total: all.length, seconds: Math.round(sum(all.map((e) => e.seconds))) });
     onResults(attempt);
   };
   const finished = at < 0, onFinished = useEffectEvent(finish);
@@ -243,7 +246,7 @@ export function StepsTest({ run: { attempt, test: testId, part, style = 'steps' 
       ...base(), id: `draft-${attempt}`, type: 'draft', style, test: testId, part, position: 0,
       answers: Object.fromEntries(all.map((e) => [numberOf(e), e.choice])), times: { 0: sum(all.map((e) => e.seconds)) },
     });
-    if (style === 'easy') return result.choice === null ? 'Không sao, đọc lời giải rồi qua câu tiếp nhé.' : !result.correct ? 'Chưa đúng, xem lại một chút rồi qua câu tiếp nhé.' : result.hints ? 'Đúng.' : 'Đúng, tự làm không cần hướng dẫn!';
+    if (style === 'easy') return !result.correct ? 'Chưa đúng.' : result.hints === 2 ? 'Nhớ dấu hiệu này cho câu sau nhé.' : result.hints ? 'Đúng.' : 'Đúng, tự làm không cần hướng dẫn!';
     return result.correct ? 'Đúng.' : 'Chưa đúng. Từ ngày mai bạn sẽ luyện câu mới cùng dạng.';
   };
   const Ask = style === 'easy' ? AskEasy : AskInSteps;

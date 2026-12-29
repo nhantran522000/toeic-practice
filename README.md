@@ -4,7 +4,7 @@ An installable web app for practising TOEIC Reading (Parts 5, 6 and 7) until eve
 
 ## What it does
 
-- **Easiest:** starts like the real test. "Hướng dẫn" starts a guide (driver.js) that points at the options, the clues and the wrong options in turn and explains how to think, down to two options. It can be skipped at any time and has three levels: detailed, short, and questions only. The log records how far it was followed.
+- **Easiest:** starts like the real test. "Hướng dẫn" starts a two-step guide (driver.js): it points at the clue, gives the formula and one test-taking tip (`lib/tips.ts`), then crosses out the wrong options with the reason. It can be left after the first step to answer alone; the log records how far it was followed.
 - **Step by step:** name the question kind, colour the parts of speech, tap the clues, then eliminate and choose. Each step is graded and corrected on screen.
 - **Mock exam:** timed, with nothing graded until you submit.
 - **Spaced practice with fresh questions:** repeating a missed question mostly tests memory, so the app practises its *kind* instead. After 1, 3 and 7 days it gives two unseen questions of that kind, taken from the last tests, and a miss starts the kind over. Answers in the last round of Part 5 must take 30 seconds or less. At most 6 questions a day. Kinds that are rare in most banks are topped up with original questions (`lib/extra-questions.ts`).
@@ -62,7 +62,7 @@ The app is one static page that runs entirely in the browser, because it has to 
 | `lib/rules.ts`, `lib/grading.ts` | Practice schedule and step grading, no DOM |
 | `lib/practice.ts` | Picks fresh questions and cuts passages down to the evidence |
 | `lib/games.ts` | Choice of words and questions for the games |
-| `lib/easy.ts` | Steps and hints for the easiest mode, with the answer blanked out |
+| `lib/easy.ts` | The two guide steps of the easiest mode |
 | `lib/voice.ts` | Choice of a natural voice for reading aloud |
 | `lib/words.ts` | Dictionary lookups and the choice of warm-up words |
 | `lib/store.ts` | Local log in IndexedDB, and sync |

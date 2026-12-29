@@ -114,7 +114,7 @@ export function OptionButtons({ question, picked, onPick }: { question: Question
 }
 export const PlainOptions = ({ question }: { question: Question }) => <div className="options">{question.options.map((o, i) => <div key={i}><b>{LETTERS[i]}</b><English>{o[0]}</English></div>)}</div>;
 
-export function Solution({ group, question, choice, withPassage = true, withPrompt = true }: { group: Group; question: Question; choice: number | null; withPassage?: boolean; withPrompt?: boolean }) {
+export function Solution({ group, question, choice, withPassage = true, withPrompt = true, brief = false }: { group: Group; question: Question; choice: number | null; withPassage?: boolean; withPrompt?: boolean; brief?: boolean }) {
   const notes = question.marks.filter((m) => m.clue && m.note);
   return (
     <>
@@ -128,8 +128,8 @@ export function Solution({ group, question, choice, withPassage = true, withProm
       </div>
       <div className="solution">
         <p className="dim small">{question.kind}</p>
-        {notes.length > 0 && <ul className="clues">{notes.map((m, i) => <li key={i}><mark className="clue en" lang="en">{m.text}</mark> {m.note}</li>)}</ul>}
-        <ol>{question.steps.map((s, i) => <li key={i}>{s}</li>)}</ol>
+        {!brief && notes.length > 0 && <ul className="clues">{notes.map((m, i) => <li key={i}><mark className="clue en" lang="en">{m.text}</mark> {m.note}</li>)}</ul>}
+        {!brief && <ol>{question.steps.map((s, i) => <li key={i}>{s}</li>)}</ol>}
         <p className="verdict">{question.explanation}</p>
       </div>
     </>
