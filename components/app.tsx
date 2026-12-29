@@ -6,6 +6,7 @@ import type { TestEntry } from '../lib/types.ts';
 import { Exam } from './exam.tsx';
 import { FindEvidence } from './find.tsx';
 import { LoadError, Loading, WithTest } from './frame.tsx';
+import { Games, type Game } from './games.tsx';
 import { WordLookup } from './lookup.tsx';
 import { Home, type Run } from './home.tsx';
 import { Results } from './results.tsx';
@@ -19,6 +20,7 @@ type Screen =
   | { name: 'similar'; rounds: DailyPlan['rounds'] }
   | { name: 'find' }
   | { name: 'words' }
+  | { name: 'game'; game: Game }
   | { name: 'retry'; questions: string[] }
   | { name: 'results'; attempt: string };
 
@@ -60,14 +62,15 @@ export function App() {
 
   if (!index) return <Loading />;
   if (index === 'error') return <LoadError onHome={() => location.reload()} />;
-  // A mock exam has no dictionary, and warm-up cards must not give the meaning away.
-  const lookup = screen.name !== 'home' && screen.name !== 'words' && !(screen.name === 'run' && screen.run.style !== 'steps');
+  // A mock exam has no dictionary, and word cards and pairs must not give the meaning away.
+  const lookup = screen.name !== 'home' && screen.name !== 'words' && !(screen.name === 'game' && screen.game === 'match') && !(screen.name === 'run' && screen.run.style !== 'steps');
   return <>{content(index)}{lookup && <WordLookup />}</>;
 
   function content(index: TestEntry[]) { switch (screen.name) {
-    case 'home': return <Home index={index} onRun={(run) => setScreen({ name: 'run', run })} onPractise={(rounds) => setScreen({ name: 'similar', rounds })} onFind={() => setScreen({ name: 'find' })} onWords={() => setScreen({ name: 'words' })} onResults={showResults} />;
+    case 'home': return <Home index={index} onRun={(run) => setScreen({ name: 'run', run })} onPractise={(rounds) => setScreen({ name: 'similar', rounds })} onFind={() => setScreen({ name: 'find' })} onWords={() => setScreen({ name: 'words' })} onGame={(game) => setScreen({ name: 'game', game })} onResults={showResults} />;
     case 'similar': return <SimilarSession index={index} rounds={screen.rounds} onHome={goHome} />;
     case 'find': return <FindEvidence index={index} onHome={goHome} />;
+    case 'game': return <Games game={screen.game} index={index} onHome={goHome} />;
     case 'words': return <WarmUp onHome={goHome} />;
     case 'retry': return <RetrySession questions={screen.questions} onHome={goHome} />;
     case 'results': return <Results attempt={screen.attempt} onHome={goHome} onRetry={(questions) => setScreen({ name: 'retry', questions })} />;

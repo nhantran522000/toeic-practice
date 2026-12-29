@@ -67,13 +67,15 @@ done('a missed retry comes back at the end of the session');
 const { context: macContext, page: mac } = await app.open(DESKTOP);
 await macContext.clock.install({ time: Date.now() + DAY });
 await mac.goto(app.url);
-await mac.waitForSelector('[data-practise]');
+await mac.waitForSelector('[data-practise]', { state: 'attached' });
 assert.equal(await mac.textContent('[data-practise] .count'), '4'); // two missed kinds, two fresh questions each
 assert.match(await mac.textContent('.scores') ?? '', new RegExp(`${count - 2}/${count}`));
 await shot(mac, 'desktop');
 const bank = [...groups, ...extraTest.groups].flatMap((g) => g.questions);
+const openMore = () => mac.click('.more > summary');
 const practise = async (answerRight = true) => {
   const asked: number[] = [];
+  await openMore();
   await mac.click('[data-practise]');
   for (;;) {
     await mac.waitForSelector('[data-question], .page');
@@ -90,7 +92,7 @@ const practise = async (answerRight = true) => {
   return asked;
 };
 for (const wait of [0, 3, 7]) {
-  if (wait) { await macContext.clock.fastForward(wait * DAY); await mac.reload(); await mac.waitForSelector('[data-find]'); }
+  if (wait) { await macContext.clock.fastForward(wait * DAY); await mac.reload(); await mac.waitForSelector('[data-find]', { state: 'attached' }); }
   // The sample has a single question of one kind, so its rounds take two sessions.
   while (await mac.locator('[data-practise]').count()) assert.ok((await practise()).length);
 }
@@ -100,6 +102,7 @@ assert.ok(practised.some((e) => e.type === 'answer' && e.question.startsWith('ex
 assert.ok(!(await mac.textContent('.page') ?? '').includes('dạng đang chờ'));
 done('a second device sees the same score, and three timely rounds of fresh questions master a kind');
 
+await openMore();
 await mac.click('[data-find]');
 await mac.waitForSelector('.sentences .unit');
 await mac.click('.lookup');
@@ -120,6 +123,7 @@ await mac.click('.btn');
 assert.match(await mac.textContent('[data-find]') ?? '', /đã làm 1 bài/);
 done('the evidence search grades tapped sentences and shows the solution');
 
+await openMore();
 await mac.click('[data-words]');
 for (let first = true; ; first = false) {
   await mac.waitForSelector('[data-word], .page');
@@ -135,6 +139,38 @@ await mac.click('.btn');
 await until(async () => (await app.events()).some((e) => e.type === 'lookup'), 'lookup sync');
 await until(async () => { const cards = (await app.events()).filter((e) => e.type === 'word'); return cards.length > 1 && cards.filter((e) => e.type === 'word' && !e.known).length === 1; }, 'warm-up sync');
 done('a word can be looked up, and the warm-up repeats forgotten words');
+
+await mac.click('[data-game="match"]');
+await mac.waitForSelector('.pairs');
+const words: string[] = await mac.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-side="word"]')].map((b) => b.dataset.pair!));
+await mac.click(`[data-side="word"][data-pair="${words[0]}"]`);
+await mac.click(`[data-side="meaning"][data-pair="${words[1]}"]`);
+assert.match(await mac.textContent('.game-hint') ?? '', /Chưa khớp/);
+for (const w of words) { await mac.click(`[data-side="meaning"][data-pair="${w}"]`); await mac.click(`[data-side="word"][data-pair="${w}"]`); }
+await mac.click('[data-next]');
+await mac.waitForSelector('.finished');
+await shot(mac, 'game-finished');
+await mac.click('[data-rest]');
+await mac.click('[data-game="duel"]');
+let first = 0;
+for (let turn = 0; ; turn++) {
+  await mac.waitForSelector('[data-question], .finished');
+  if (await mac.locator('.finished').count()) break;
+  const n = Number(await mac.getAttribute('[data-question]', 'data-question')), q = bank.find((x) => x.n === n)!;
+  if (!turn) {
+    first = n;
+    assert.equal(await mac.locator('[data-option]').count(), 2);
+    await mac.click(`[data-option]:not([data-option="${q.answer}"])`);
+    assert.match(await mac.textContent('.game-hint') ?? '', /Gợi ý/);
+  } else if (turn === 5) assert.equal(n, first); // the missed one comes back once
+  await mac.click(`[data-option="${q.answer}"]`);
+  await mac.dblclick('[data-next]'); // a double tap must not skip a question or count the round twice
+  await mac.waitForSelector('.options .right', { state: 'detached' });
+}
+await mac.click('[data-rest]');
+await until(async () => (await app.events()).filter((e) => e.type === 'round').length === 2, 'game sync');
+assert.deepEqual((await app.events()).flatMap((e) => (e.type === 'play' ? e.firstTry : [])).filter((x) => !x).length, 2);
+done('both games give hints, repeat a missed question, and uncover pieces');
 
 await startPart(mac, 7, 'exam');
 await mac.click('[data-option="0"]');

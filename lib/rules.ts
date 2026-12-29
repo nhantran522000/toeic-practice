@@ -52,7 +52,7 @@ export function computeProgress(events: LogEvent[]): Progress {
       progress.seen.add(e.question);
       if (e.mode === 'exam' || e.mode === 'steps') recordTestAnswer(progress.tests, e, submitted);
       recordSkill(progress, e);
-    }
+    } else if (e.type === 'play' && e.game === 'duel') progress.seen.add(e.item);
   }
 
   const unfinished = new Set(Object.keys(progress.openMisses).map((q) => splitId(q)[0]));

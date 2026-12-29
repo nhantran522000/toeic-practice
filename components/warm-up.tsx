@@ -1,23 +1,12 @@
 // A few minutes of vocabulary before the questions: recall the meaning, then check.
 import { useEffect, useState } from 'react';
-import { canSpeak, device, findQuestion, loadTest, loadWords, speak } from '../lib/client.ts';
-import { dayOf, splitId } from '../lib/rules.ts';
+import { answeredQuestions, canSpeak, device, loadWords, speak } from '../lib/client.ts';
+import { dayOf } from '../lib/rules.ts';
 import { allEvents, record } from '../lib/store.ts';
-import type { AnswerEvent, Question } from '../lib/types.ts';
 import { WORDS_PER_DAY, warmUp, type Card } from '../lib/words.ts';
 import { Frame, Loading } from './frame.tsx';
 import { useKeys, useScrollTop } from './hooks.ts';
 import { Sentence, highlight } from './text.tsx';
-
-/** Part 5 questions already answered: missed ones first, then the newest. */
-async function answeredQuestions(): Promise<Question[]> {
-  const latest = new Map<string, AnswerEvent>();
-  for (const e of allEvents()) if (e.type === 'answer' && e.part === 5 && e.t >= (latest.get(e.question)?.t ?? 0)) latest.set(e.question, e);
-  const missed = new Set(allEvents().flatMap((e) => (e.type === 'answer' && !e.correct ? e.question : [])));
-  const list = [...latest.values()].sort((a, b) => Number(missed.has(b.question)) - Number(missed.has(a.question)) || b.t - a.t);
-  const questions = await Promise.all(list.map(async (e) => { const [test, n] = splitId(e.question); return loadTest(test).then((t) => findQuestion(t, n)[1], () => []); }));
-  return questions.flat();
-}
 
 export function WarmUp({ onHome }: { onHome: () => void }) {
   const [cards, setCards] = useState<Card[]>(), [queue, setQueue] = useState<Card[]>([]), [shown, setShown] = useState(false), [attempt] = useState(() => crypto.randomUUID());

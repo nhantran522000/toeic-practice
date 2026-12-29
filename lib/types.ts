@@ -40,6 +40,10 @@ export interface DraftEvent extends BaseEvent {
 export interface LookupEvent extends BaseEvent { type: 'lookup'; word: string; sentence: string; found: boolean }
 /** A vocabulary card in the warm-up. */
 export interface WordEvent extends BaseEvent { type: 'word'; word: string; sentence: string; known: boolean }
-export type LogEvent = AnswerEvent | SubmitEvent | DraftEvent | LookupEvent | WordEvent;
+/** One word or question played in a game. `item` is the word, or the question's id. */
+export interface PlayEvent extends BaseEvent { type: 'play'; game: 'match' | 'duel'; item: string; firstTry: boolean; seconds: number; choices?: number }
+/** A finished round of a game. */
+export interface RoundEvent extends BaseEvent { type: 'round'; game: PlayEvent['game'] }
+export type LogEvent = AnswerEvent | SubmitEvent | DraftEvent | LookupEvent | WordEvent | PlayEvent | RoundEvent;
 export interface EventPage { server: string; events: LogEvent[]; cursor: number; more: boolean }
 export interface AppendResult { server: string; saved: number; rejected: (string | null)[] }

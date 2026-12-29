@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { extraTest } from '../lib/extra-questions.ts';
+import { choiceCount } from '../lib/games.ts';
 import { causeOfMiss, kindOf } from '../lib/grading.ts';
 import { computeProgress, dailyPlan, dayOf, skillName, skillOf, splitId } from '../lib/rules.ts';
 import { testsDir } from '../lib/test-bank.ts';
@@ -51,6 +52,13 @@ export function summarise(events: LogEvent[], loadTest: (id: string) => Test, da
     `Looked up: ${tally(since.flatMap((e) => (e.type === 'lookup' ? e.word : [])))}. Not in the dictionary: ${tally(since.flatMap((e) => (e.type === 'lookup' && !e.found ? e.word : [])))}`,
     `Cards remembered: ${cards.filter((e) => e.known).length}/${cards.length}. Forgotten: ${tally(cards.flatMap((e) => (e.known ? [] : e.word)))}. Words learned: ${words.filter((s) => s.mastered).length}/${words.length}`,
   );
+
+  const played = since.filter((e) => e.type === 'play');
+  lines.push(`\n# Games, last ${days} days: ${since.filter((e) => e.type === 'round').length} rounds, ${choiceCount(events)} choices per question`);
+  for (const game of ['match', 'duel'] as const) {
+    const list = played.filter((e) => e.game === game);
+    if (list.length) lines.push(`${game}: ${list.filter((e) => e.firstTry).length}/${list.length} at the first try, ${Math.round(list.reduce((sum, e) => sum + e.seconds, 0) / list.length)}s average. Missed: ${tally(list.flatMap((e) => (e.firstTry ? [] : e.item)))}`);
+  }
 
   const stepped = recent.filter((e) => e.steps && e.mode !== 'find');
   const rate = (step: 'kind' | 'color' | 'clue') => {

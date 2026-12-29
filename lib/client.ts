@@ -1,6 +1,7 @@
 // Browser-side settings, formatting and test loading.
 import { extraTest } from './extra-questions.ts';
 import { splitId } from './rules.ts';
+import { allEvents } from './store.ts';
 import type { Dictionary } from './words.ts';
 import type { AnswerEvent, Color, Group, Part, Question, Test, TestEntry } from './types.ts';
 
@@ -72,6 +73,16 @@ export function findQuestion(test: Test, number: number): [Group, Question] {
     if (question) return [group, question];
   }
   throw new Error(`${test.id} has no question ${number}`);
+}
+
+/** Part 5 questions already answered: missed ones first, then the newest. */
+export async function answeredQuestions(): Promise<Question[]> {
+  const latest = new Map<string, AnswerEvent>();
+  for (const e of allEvents()) if (e.type === 'answer' && e.part === 5 && e.t >= (latest.get(e.question)?.t ?? 0)) latest.set(e.question, e);
+  const missed = new Set(allEvents().flatMap((e) => (e.type === 'answer' && !e.correct ? e.question : [])));
+  const list = [...latest.values()].sort((a, b) => Number(missed.has(b.question)) - Number(missed.has(a.question)) || b.t - a.t);
+  const questions = await Promise.all(list.map(async (e) => { const [test, n] = splitId(e.question); return loadTest(test).then((t) => findQuestion(t, n)[1], () => []); }));
+  return questions.flat();
 }
 
 /** Counts seconds while the page is visible. */

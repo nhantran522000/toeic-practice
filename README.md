@@ -7,6 +7,7 @@ An installable web app for practising TOEIC Reading (Parts 5, 6 and 7) until eve
 - **Step by step:** name the question kind, colour the parts of speech, tap the clues, then eliminate and choose. Each step is graded and corrected on screen.
 - **Mock exam:** timed, with nothing graded until you submit.
 - **Spaced practice with fresh questions:** repeating a missed question mostly tests memory, so the app practises its *kind* instead. After 1, 3 and 7 days it gives two unseen questions of that kind, taken from the last tests, and a miss starts the kind over. Answers in the last round of Part 5 must take 30 seconds or less. At most 6 questions a day. Kinds that are rare in most banks are topped up with original questions (`lib/extra-questions.ts`).
+- **Games:** short untimed rounds made from the question bank: matching words with meanings, and Part 5 questions with only two choices (three, then four, as the learner improves). Each round uncovers a piece of a picture. Games never count as mastery.
 - **Vocabulary:** outside mock exams, tap a word in the text to see its meaning and hear it; inside answers and tappable text, press "Tra từ" first. Looked-up words return in a short daily warm-up together with recent answers, after 1, 3 and 7 days.
 - **Part 7 in small pieces:** practice shows only the lines around the evidence, with the whole passage one tap away. A separate daily exercise asks only for the sentence that proves the answer, in a short unseen passage that grows slowly after good days.
 - **Offline and multi-device:** answers are kept in the browser and synced when the server is reachable. A test started on one device can be resumed on another.
@@ -56,9 +57,10 @@ The app is one static page that runs entirely in the browser, because it has to 
 | --- | --- |
 | `app/api/events` | Read and append events |
 | `app/tests/[file]`, `app/sw.js` | Question bank, and a service worker that lists the files of the current build |
-| `components/` | Screens: `home`, `exam`, `steps`, `review`, `find`, `warm-up`, `results` |
+| `components/` | Screens: `home`, `exam`, `steps`, `review`, `find`, `warm-up`, `games`, `results` |
 | `lib/rules.ts`, `lib/grading.ts` | Practice schedule and step grading, no DOM |
 | `lib/practice.ts` | Picks fresh questions and cuts passages down to the evidence |
+| `lib/games.ts` | Choice of words and questions for the games |
 | `lib/words.ts` | Dictionary lookups and the choice of warm-up words |
 | `lib/store.ts` | Local log in IndexedDB, and sync |
 | `lib/event-log.ts` | SQLite storage and daily backups |

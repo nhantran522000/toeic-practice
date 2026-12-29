@@ -13,6 +13,8 @@ function isValid(value: unknown): value is LogEvent {
   if (typeof e.id !== 'string' || !e.id || e.id.length > 120 || !Number.isFinite(e.t) || typeof e.attempt !== 'string') return false;
   if (e.type === 'answer') return typeof e.question === 'string' && typeof e.correct === 'boolean' && Number.isFinite(e.seconds);
   if (e.type === 'lookup' || e.type === 'word') return typeof e.word === 'string' && typeof (e.type === 'lookup' ? e.found : e.known) === 'boolean';
+  if (e.type === 'play') return typeof e.item === 'string' && typeof e.firstTry === 'boolean' && Number.isFinite(e.seconds);
+  if (e.type === 'round') return typeof e.game === 'string';
   return e.type === 'submit' || e.type === 'draft';
 }
 

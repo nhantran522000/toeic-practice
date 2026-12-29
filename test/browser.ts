@@ -15,9 +15,9 @@ export interface Locator {
   click(): Promise<void>; count(): Promise<number>;
 }
 export interface Page {
-  goto(url: string): Promise<unknown>; reload(): Promise<unknown>; click(selector: string): Promise<void>;
+  goto(url: string): Promise<unknown>; reload(): Promise<unknown>; click(selector: string): Promise<void>; dblclick(selector: string): Promise<void>;
   textContent(selector: string): Promise<string | null>; getAttribute(selector: string, name: string): Promise<string | null>; isDisabled(selector: string): Promise<boolean>; isVisible(selector: string): Promise<boolean>;
-  waitForSelector(selector: string, options?: { state?: 'attached'; timeout?: number }): Promise<unknown>; waitForTimeout(ms: number): Promise<void>;
+  waitForSelector(selector: string, options?: { state?: 'attached' | 'detached'; timeout?: number }): Promise<unknown>; waitForTimeout(ms: number): Promise<void>;
   locator(selector: string, options?: { hasText?: string }): Locator; evaluate<T>(fn: () => T): Promise<T>;
   screenshot(options: { path: string }): Promise<unknown>; setDefaultTimeout(ms: number): void;
   on(event: 'pageerror', listener: (e: Error) => void): void; on(event: 'dialog', listener: (d: { message(): string }) => void): void;
