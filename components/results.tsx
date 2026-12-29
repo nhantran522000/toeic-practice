@@ -29,7 +29,7 @@ export function Results({ attempt, onHome, onRetry }: { attempt: string; onHome:
           <p className="score num">{right.length}<small>/{answers.length}</small></p>
           <p className="dim num" style={{ margin: '6px 0 18px' }}>{clock(submit?.seconds ?? 0)}</p>
           <StepStats answers={answers} />
-          {submit?.style === 'easy' && <div className="stats num"><Row label="Đúng, không cần gợi ý">{right.filter((e) => e.hints === 0).length} câu</Row><Row label="Đúng nhờ gợi ý">{right.filter((e) => e.hints !== 0).length} câu</Row></div>}
+          {submit?.style === 'easy' && <div className="stats num"><Row label="Đúng, không cần hướng dẫn">{right.filter((e) => e.hints === 0).length} câu</Row><Row label="Đúng nhờ hướng dẫn">{right.filter((e) => e.hints !== 0).length} câu</Row></div>}
           {wrong.length ? (
             <>
               <button className="btn" data-retry onClick={() => onRetry(wrong.map((e) => e.question))}>Làm lại {wrong.length} câu sai</button>

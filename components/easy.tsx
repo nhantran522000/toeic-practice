@@ -1,33 +1,92 @@
-// The easiest mode: a question starts as in the real test. Each tap on "Bước tiếp" first says how to
-// think about a step, and the next tap shows its result, so there is always something to try first.
-import { useState } from 'react';
-import { LETTERS } from '../lib/client.ts';
-import { easyHints, guidedSteps } from '../lib/easy.ts';
+// The easiest mode: a question starts as in the real test. The guide, built with driver.js, points at
+// one place at a time and explains how to think; it can be skipped to answer, and continued later.
+import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { driver, type Driver } from 'driver.js';
+import { LETTERS, settings } from '../lib/client.ts';
+import { guideSteps, type GuideStep, type Revealed, type Target } from '../lib/easy.ts';
 import { excerpt } from '../lib/practice.ts';
+import type { GuideLevel, Part, Question } from '../lib/types.ts';
 import { Frame, Notice } from './frame.tsx';
 import { useKeys, useStopwatch } from './hooks.ts';
 import type { AskProps } from './steps.tsx';
 import { English, Prompt, Solution, Source, highlight, meaningText, passageMarks } from './text.tsx';
 
+const LEVELS: [name: string, note: string][] = [
+  ['0. Chi tiết', 'Đi từng bước nhỏ, chỉ vào từng dấu hiệu.'],
+  ['1. Gọn', '4 bước, mỗi bước cho xem luôn kết quả.'],
+  ['2. Chỉ gợi ý', '4 câu hỏi để bạn tự nghĩ, không cho xem kết quả.'],
+];
+
+function find(target: Target, part: Part, { n }: Question): Element {
+  const one = (selector: string) => document.querySelector(selector);
+  const prompt = () => (part === 6 && [...document.querySelectorAll('.passage .blank')].find((b) => b.textContent === String(n))?.closest('p, td, th')) || one('.prompt')!;
+  if (target === 'options') return one('.options')!;
+  if (target === 'question') return one('.prompt')!;
+  if (target === 'context') return (part === 7 && one('.passage')) || prompt();
+  if ('option' in target) return one(`[data-option="${target.option}"]`)!;
+  // A clue may continue in the next line or cell, so its first piece is enough.
+  return [...document.querySelectorAll('mark.clue')].find((m) => target.clue.startsWith(m.textContent!)) ?? find('context', part, { n } as Question);
+}
+
+const escape = (text: string) => text.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`);
+const html = ({ lines, think }: GuideStep) => [
+  think && '<p class="dim">Bạn thử nghĩ:</p>', ...lines.map((line) => `<p>${escape(line)}</p>`),
+  lines.some((line) => line.includes('___')) && '<p class="dim">Chỗ ___ là chỗ trống hoặc đáp án.</p>',
+].filter(Boolean).join('');
+
 export function AskEasy({ group, question, bar, onGraded, onNext, onFinish }: AskProps) {
-  const { part } = group, timer = useStopwatch();
-  const [{ hints, steps, shown }] = useState(() => ({ hints: easyHints(question), steps: guidedSteps(question.kind, part), shown: excerpt(group, question) ?? group }));
-  const [taps, setTaps] = useState(0), [full, setFull] = useState(false), [chosen, setChosen] = useState(false), [result, setResult] = useState<{ choice: number; correct: boolean; message: string }>();
-  const known = Math.max(0, taps - 1), clueKnown = known >= 2 || Boolean(result), dropped = known >= 4 ? hints.dropped : [];
-  const choose = async (choice: number) => {
-    if (chosen || !question.options[choice] || dropped.includes(choice)) return;
+  const { part } = group, timer = useStopwatch(), tour = useRef<Driver>(null);
+  const [shown] = useState(() => excerpt(group, question) ?? group), [level, setLevel] = useState(() => settings.guide);
+  const [at, setAt] = useState(-1), [seen, setSeen] = useState<Revealed>({ hints: 0, clues: false, dropped: [] });
+  const [full, setFull] = useState(false), [chosen, setChosen] = useState(false), [result, setResult] = useState<{ choice: number | null; correct: boolean; message: string }>();
+  const steps = guideSteps(question, part, level), clues = seen.clues || Boolean(result);
+  useEffect(() => () => tour.current?.destroy(), []);
+
+  /** `null` gives up and shows the solution. */
+  const choose = async (choice: number | null, hints = seen.hints) => {
+    if (chosen || (choice !== null && (!question.options[choice] || seen.dropped.includes(choice)))) return;
+    tour.current?.destroy();
     setChosen(true);
     const correct = choice === question.answer;
-    setResult({ choice, correct, message: await onGraded({ choice, correct, seconds: timer.lap(), hints: taps }) });
+    setResult({ choice, correct, message: await onGraded({ choice, correct, seconds: timer.lap(), hints, ...(hints && { level }) }) });
   };
-  const next = () => { if (taps <= steps.length) { setTaps(taps + 1); scrollTo(0, 0); } };
+  const start = () => {
+    const last = steps.length - 1;
+    // The page must show a step's findings before the guide can point at them.
+    const reveal = (i: number) => flushSync(() => {
+      const { hints, clues, dropped } = steps[i];
+      setAt(i);
+      setSeen((s) => ({ hints: Math.max(s.hints, hints), clues: s.clues || clues, dropped: dropped.length > s.dropped.length ? dropped : s.dropped }));
+    });
+    const go = (i: number) => { reveal(i); guide.moveTo(i); };
+    const guide = driver({
+      steps: steps.map((step, i) => ({
+        element: () => find(step.target, part, question), disableActiveInteraction: i < last,
+        popover: { title: step.title, description: html(step), nextBtnText: i === last ? 'Xem đáp án' : 'Tiếp' },
+      })),
+      popoverClass: 'guide', overlayClickBehavior: 'none', stageRadius: 12, stagePadding: 6, smoothScroll: true, animate: !matchMedia('(prefers-reduced-motion: reduce)').matches,
+      showProgress: true, progressText: '{{current}}/{{total}}', prevBtnText: 'Lại', doneBtnText: 'Xem đáp án',
+      onPopoverRender: ({ closeButton }) => { closeButton.textContent = 'Bỏ qua'; closeButton.ariaLabel = 'Bỏ qua hướng dẫn để chọn đáp án'; },
+      onNextClick: () => { const i = guide.getActiveIndex()!; if (i < last) go(i + 1); },
+      onDoneClick: () => void choose(null, Math.max(seen.hints, steps[last].hints)),
+      onPrevClick: () => { const i = guide.getActiveIndex()!; if (i) go(i - 1); },
+      onCloseClick: () => { guide.destroy(); document.querySelector('.options')?.scrollIntoView({ block: 'center' }); },
+    });
+    tour.current = guide;
+    const first = Math.max(at, 0);
+    reveal(first);
+    guide.drive(first);
+  };
+  const changeLevel = (next: GuideLevel) => { settings.saveGuide(next); setLevel(next); setAt(-1); };
   useKeys((key) => {
-    if (result) { if (key === 'Enter' || key === 'ArrowRight') onNext(); } else if (key === 'Enter' || key === 'ArrowRight') next(); else if (key.length === 1) void choose('abcd'.indexOf(key));
+    if (key.length === 1) { if (!result) void choose('abcd'.indexOf(key)); } else if (tour.current?.isActive()) return; // the guide has its own arrow keys
+    else if (key === 'Enter' || key === 'ArrowRight') { if (result) onNext(); else if (!chosen) start(); }
   });
 
   // The whole passage at first, as in the test; the excerpt once the evidence is known.
-  const isExcerpt = clueKnown && shown.passage !== group.passage, { passage } = isExcerpt && !full ? shown : group;
-  const source = passage && <Source text={passage} full={full} onToggle={isExcerpt ? () => setFull(!full) : undefined} decorations={clueKnown ? highlight(passage, passageMarks(question)) : undefined} />;
+  const isExcerpt = clues && shown.passage !== group.passage, { passage } = isExcerpt && !full ? shown : group;
+  const source = passage && <Source text={passage} full={full} onToggle={isExcerpt ? () => setFull(!full) : undefined} decorations={clues ? highlight(passage, passageMarks(question)) : undefined} />;
   const layout = group.passage ? 'split passage-last' : '';
 
   if (result) {
@@ -39,35 +98,24 @@ export function AskEasy({ group, question, bar, onGraded, onNext, onFinish }: As
     );
   }
 
-  const finding = (step: number) => (
-    <div key={step} className="finding" data-finding={step + 1}>
-      <b>{step + 1}. {steps[step].title}</b>
-      {step === 0 && <p>Dạng câu: {hints.kind}</p>}
-      {step === 1 && hints.notes.length > 0 && <ul className="clues">{hints.notes.map((n, i) => <li key={i}><mark className="clue en" lang="en">{n.text}</mark><br />{n.note}</li>)}</ul>}
-      {(step === 2 ? hints.steps.slice(2) : step < 2 ? [hints.steps[step]] : []).filter(Boolean).map((line) => <p key={line}>{line}</p>)}
-      {step === 3 && <p>Loại {hints.dropped.map((i) => LETTERS[i]).join(' và ')}. {part === 7 ? 'So 2 đáp án còn lại với bằng chứng rồi chọn.' : 'Đặt 2 đáp án còn lại vào chỗ trống, đọc to cả câu rồi chọn.'}</p>}
-    </div>
-  );
-  const current = steps[taps - 1];
+  const findings = steps.slice(0, at + 1).filter((s) => !s.think && !s.dropped.length);
   return (
-    <Frame key="question" bar={bar} layout={layout} actions={taps <= steps.length && <button className="btn" data-next onClick={next}>{taps ? 'Xem kết quả, qua bước tiếp' : 'Bước tiếp'}</button>}>
+    <Frame key="question" bar={bar} layout={layout} actions={<button className="btn" data-guide disabled={chosen} onClick={start}>{at < 0 ? 'Hướng dẫn' : 'Xem tiếp hướng dẫn'}</button>}>
       <div>
-        {taps > 0 && (
-          <div className="guide" role="status">
-            {known > 0 && finding(known - 1)}
-            {current && <div data-think={taps}><b>Bước {taps}/{steps.length}: {current.title}</b><p className="dim small">Bạn thử nghĩ:</p><ul>{current.think.map((t) => <li key={t}>{t}</li>)}</ul></div>}
-          </div>
-        )}
-        <Prompt question={question} marks={clueKnown || (part === 7 && known) ? question.marks : []} />
+        <Prompt question={question} marks={clues ? question.marks : []} />
         <div className="options" data-question={question.n}>
           {question.options.map((o, i) => (
-            <button key={i} data-option={i} className={dropped.includes(i) ? 'dropped' : ''} disabled={chosen || dropped.includes(i)} onClick={() => choose(i)}>
-              <b>{LETTERS[i]}</b><span><English>{o[0]}</English>{clueKnown && <small>{meaningText(o)}</small>}</span>
+            <button key={i} data-option={i} className={seen.dropped.includes(i) ? 'dropped' : ''} disabled={chosen || seen.dropped.includes(i)} onClick={() => choose(i)}>
+              <b>{LETTERS[i]}</b><span><English>{o[0]}</English>{clues && <small>{meaningText(o)}</small>}</span>
             </button>
           ))}
         </div>
-        {taps === 0 && <p className="dim small" style={{ marginTop: 12 }}>Biết thì chọn luôn. Bí thì bấm Bước tiếp.</p>}
-        {known > 1 && <div className="solution"><p className="dim small">Đã tìm được{hints.steps.concat(hints.notes.map((n) => n.note)).some((t) => t.includes('___')) && ', chỗ ___ là chỗ trống hoặc đáp án'}</p>{steps.slice(0, known - 1).map((_, i) => finding(i))}</div>}
+        {findings.length > 0 && <div className="solution"><p className="dim small">Đã tìm được</p>{findings.map((s, i) => <div key={i} className="finding"><b>{s.title}</b>{s.lines.map((line) => <p key={line}>{line}</p>)}</div>)}</div>}
+        <div className="levels">
+          <p className="dim small">Biết thì chọn luôn. Bí thì bấm Hướng dẫn.</p>
+          <div className="switch" role="group" aria-label="Mức hướng dẫn">{LEVELS.map(([name], i) => <button key={name} data-level={i} aria-pressed={level === i} onClick={() => changeLevel(i as GuideLevel)}>{name}</button>)}</div>
+          <p className="dim small">{LEVELS[level][1]}</p>
+        </div>
       </div>
       {source}
     </Frame>

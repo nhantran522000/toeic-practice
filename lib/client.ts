@@ -4,7 +4,7 @@ import { splitId } from './rules.ts';
 import { allEvents } from './store.ts';
 import { pickVoice } from './voice.ts';
 import type { Dictionary } from './words.ts';
-import type { AnswerEvent, Color, Group, Part, Question, Style, Test, TestEntry } from './types.ts';
+import type { AnswerEvent, Color, Group, GuideLevel, Part, Question, Style, Test, TestEntry } from './types.ts';
 
 export const PARTS: Part[] = [5, 6, 7];
 export const PART_NAMES: Record<Part | 'all', string> = { 5: 'Part 5', 6: 'Part 6', 7: 'Part 7', all: 'Cả đề' };
@@ -21,6 +21,8 @@ export function device(): string {
 export const settings = {
   get mode(): Style | 'exam' { return localStorage.mode ?? 'steps'; },
   saveMode(mode: Style | 'exam') { localStorage.mode = mode; },
+  get guide(): GuideLevel { return ([0, 1, 2] as const).find((n) => String(n) === localStorage.guide) ?? 0; },
+  saveGuide(level: GuideLevel) { localStorage.guide = String(level); },
   get coloring() { return localStorage.coloring !== '0'; },
   set coloring(on: boolean) { localStorage.coloring = on ? '1' : '0'; },
 };

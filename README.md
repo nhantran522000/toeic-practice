@@ -4,7 +4,7 @@ An installable web app for practising TOEIC Reading (Parts 5, 6 and 7) until eve
 
 ## What it does
 
-- **Easiest:** starts like the real test. "Bước tiếp" explains how to think about the next step, then shows its result: question kind, clues and meanings, the rule, and two wrong options crossed out. The answer stays hidden, and the log records how many steps were needed. Never counts as a score or as mastery.
+- **Easiest:** starts like the real test. "Hướng dẫn" starts a guide (driver.js) that points at the options, the clues and the wrong options in turn and explains how to think, down to two options. It can be skipped at any time and has three levels: detailed, short, and questions only. The log records how far it was followed.
 - **Step by step:** name the question kind, colour the parts of speech, tap the clues, then eliminate and choose. Each step is graded and corrected on screen.
 - **Mock exam:** timed, with nothing graded until you submit.
 - **Spaced practice with fresh questions:** repeating a missed question mostly tests memory, so the app practises its *kind* instead. After 1, 3 and 7 days it gives two unseen questions of that kind, taken from the last tests, and a miss starts the kind over. Answers in the last round of Part 5 must take 30 seconds or less. At most 6 questions a day. Kinds that are rare in most banks are topped up with original questions (`lib/extra-questions.ts`).

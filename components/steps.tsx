@@ -14,7 +14,7 @@ import { English, Passage, PlainOptions, Prompt, Sentence, Solution, highlight, 
 
 const COLORS: Color[] = ['y', 'b', 'g', 'p'];
 type StageName = 'kind' | 'color' | 'clue' | 'choose';
-export type Graded = Pick<AnswerEvent, 'choice' | 'correct' | 'seconds' | 'steps' | 'hints'>;
+export type Graded = Pick<AnswerEvent, 'choice' | 'correct' | 'seconds' | 'steps' | 'hints' | 'level'>;
 
 export interface AskProps {
   group: Group; question: Question; bar: BarProps;
@@ -243,7 +243,7 @@ export function StepsTest({ run: { attempt, test: testId, part, style = 'steps' 
       ...base(), id: `draft-${attempt}`, type: 'draft', style, test: testId, part, position: 0,
       answers: Object.fromEntries(all.map((e) => [numberOf(e), e.choice])), times: { 0: sum(all.map((e) => e.seconds)) },
     });
-    if (style === 'easy') return !result.correct ? 'Chưa đúng, xem lại một chút rồi qua câu tiếp nhé.' : result.hints ? 'Đúng.' : 'Đúng, tự làm không cần gợi ý!';
+    if (style === 'easy') return result.choice === null ? 'Không sao, đọc lời giải rồi qua câu tiếp nhé.' : !result.correct ? 'Chưa đúng, xem lại một chút rồi qua câu tiếp nhé.' : result.hints ? 'Đúng.' : 'Đúng, tự làm không cần hướng dẫn!';
     return result.correct ? 'Đúng.' : 'Chưa đúng. Từ ngày mai bạn sẽ luyện câu mới cùng dạng.';
   };
   const Ask = style === 'easy' ? AskEasy : AskInSteps;

@@ -62,8 +62,8 @@ export function summarise(events: LogEvent[], loadTest: (id: string) => Test, da
 
   const easy = recent.filter((e) => e.mode === 'easy' && e.hints !== undefined);
   if (easy.length) {
-    lines.push(`\n# Easiest mode, last ${days} days: right/answered by number of hint steps opened (5 = all)`);
-    for (const n of [0, 1, 2, 3, 4, 5]) { const list = easy.filter((e) => e.hints === n); if (list.length) lines.push(`${n} steps: ${list.filter((e) => e.correct).length}/${list.length}`); }
+    lines.push(`\n# Easiest mode, last ${days} days: right/answered by how far the guide was followed (5 = to the end; levels 0 detailed, 1 short, 2 questions only)`);
+    for (const n of [0, 1, 2, 3, 4, 5]) { const list = easy.filter((e) => e.hints === n); if (list.length) lines.push(`${n}: ${list.filter((e) => e.correct).length}/${list.length}, gave up ${list.filter((e) => e.choice === null).length}, levels ${[...new Set(list.flatMap((e) => e.level ?? []))].sort().join(' ') || '-'}`); }
   }
 
   const stepped = recent.filter((e) => e.steps && e.mode !== 'find');

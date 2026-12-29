@@ -1,6 +1,7 @@
 // Step-by-step mode in every part: the first question is answered wrong at each step, the rest right.
 import assert from 'node:assert/strict';
 import { cluesFor, expectedColors, kindOf, kindsFor } from '../lib/grading.ts';
+import { guideSteps } from '../lib/easy.ts';
 import type { AnswerEvent, Part } from '../lib/types.ts';
 import { type Device, DESKTOP, PHONE, done, fits, groups, setUp, shot, startPart, until } from './browser.ts';
 
@@ -72,35 +73,50 @@ async function walk(part: Part, device: Device) {
   done(`Part ${part}: every step is graded, resumable and recorded`);
 }
 
-/** The easiest mode: the first question opens every step and is answered wrong, then the run is resumed without hints. */
+/**
+ * The easiest mode: question 1 follows the detailed guide to the end and is answered wrong, question 2
+ * skips the guide after one step, question 3 gives up after the questions-only guide, the rest use no help.
+ */
 async function walkEasy(part: Part, device: Device) {
-  const { page } = await app.open(device), queue = groups.filter((g) => g.part === part).flatMap((g) => g.questions).slice(0, LIMIT);
+  const { page } = await app.open(device), queue = groups.filter((g) => g.part === part).flatMap((g) => g.questions.map((q) => ({ q, g }))).slice(0, LIMIT);
+  const expected = queue.map((_, i) => [[5, 0], [1, 0], [4, 2]][i] ?? [0, undefined]);
   await page.goto(app.url);
   await startPart(page, part, 'easy');
-  for (const [i, q] of queue.entries()) {
+  for (const [i, { q }] of queue.entries()) {
     await page.waitForSelector(`[data-question="${q.n}"]`);
-    assert.equal(await page.locator('.options small, .options .dropped, .guide, mark').count(), 0, 'starts like the real test');
-    if (!i) for (let tap = 1; tap <= 5; tap++) {
-      await page.click('[data-next]');
-      if (tap < 5) await page.waitForSelector(`[data-think="${tap}"]`);
-      if (tap > 1) await page.waitForSelector(`.guide [data-finding="${tap - 1}"]`);
-      assert.equal(await page.locator('.options small').count(), tap > 2 ? 4 : 0);
-      assert.equal(await page.locator('.options .dropped').count(), tap > 4 ? 2 : 0);
-      assert.equal(await page.isDisabled(`[data-option="${q.answer}"]`), false);
-      assert.ok(!(await page.textContent('#app'))!.includes(q.explanation), 'the answer is not shown yet');
-      await fits(page, `easy ${part}, step ${tap}`);
+    assert.equal(await page.locator('.options small, .options .dropped, mark, .driver-popover').count(), 0, 'starts like the real test');
+    const guide = guideSteps(q, part, i === 2 ? 2 : 0), text = async () => (await page.textContent('.driver-popover'))!;
+    const at = (n: number) => page.waitForSelector(`.driver-popover:has-text("${n + 1}/${guide.length}")`);
+    if (i === 2) await page.click('[data-level="2"]');
+    if (i < 3) { await page.click('[data-guide]'); await at(0); }
+    if (i === 0 || i === 2) for (const [n, step] of guide.entries()) {
+      if (n) { await page.click('.driver-popover-next-btn'); await at(n); }
+      assert.ok((await text()).includes(step.lines[0]), `${step.title}: ${step.lines[0]}`);
+      assert.equal(await page.locator('.driver-active-element').count(), 1, 'points at something');
+      assert.equal(await page.locator('.options small').count(), step.clues ? 4 : 0);
+      assert.equal(await page.locator('.options .dropped').count(), step.dropped.length);
+      assert.ok(!(await page.textContent('body'))!.includes(q.explanation), 'the answer is not shown yet');
+      await page.waitForTimeout(500); // the popover has settled
+      assert.ok(await page.evaluate(() => { const r = document.querySelector('.driver-popover')!.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }), `popover on screen: ${step.title}`);
+      await fits(page, `easy ${part}, ${step.title}`);
+      if (!i) await shot(page, `easy-${part}-${n}`);
     }
-    const left = (await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-option]:not(.dropped)')].map((b) => Number(b.dataset.option))));
-    await page.click(`[data-option="${i ? q.answer : left.find((o) => o !== q.answer)}"]`);
-    await page.waitForSelector(i ? '.notice.good' : '.notice.bad');
-    if (!i) await shot(page, `easy-${part}-solution`);
+    if (i === 1) { await page.click('.driver-popover-close-btn'); await page.waitForSelector('.driver-popover', { state: 'detached' }); }
+    if (i === 2) await page.click('.driver-popover-next-btn');
+    else { // on the last step of the guide the options can be tapped directly
+      const left = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-option]:not(.dropped)')].map((b) => Number(b.dataset.option)));
+      await page.click(`[data-option="${i ? q.answer : left.find((o) => o !== q.answer)}"]`);
+    }
+    await page.waitForSelector(i && i !== 2 ? '.notice.good' : '.notice.bad');
+    assert.equal(await page.locator('.driver-popover, .driver-overlay').count(), 0, 'the guide is gone');
     if (!i && queue.length > 1) { await page.click('[data-leave]'); await page.click('[data-draft]'); } else await page.click(i === queue.length - 1 ? '[data-finish]' : '[data-next]');
   }
   await page.waitForSelector('.score');
-  assert.equal(await page.textContent('.score'), `${queue.length - 1}/${queue.length}`);
-  await until(async () => (await app.events()).filter((e) => e.type === 'answer' && e.mode === 'easy' && e.part === part).length === queue.length, 'easy sync');
-  assert.deepEqual((await app.events()).flatMap((e) => (e.type === 'answer' && e.mode === 'easy' && e.part === part ? e.hints : [])), queue.map((_, i) => (i ? 0 : 5)));
-  done(`Part ${part}: the easiest mode opens one step at a time`);
+  assert.equal(await page.textContent('.score'), `${queue.filter((_, i) => i && i !== 2).length}/${queue.length}`);
+  const saved = async () => (await app.events()).flatMap((e) => (e.type === 'answer' && e.mode === 'easy' && e.part === part ? [[e.hints, e.level]] : []));
+  await until(async () => (await saved()).length === queue.length, 'easy sync');
+  assert.deepEqual(await saved(), expected);
+  done(`Part ${part}: the guide points at each step, can be skipped, and has levels`);
 }
 await Promise.all([walk(5, PHONE), walk(6, DESKTOP), walk(7, PHONE), walkEasy(5, PHONE), walkEasy(6, DESKTOP), walkEasy(7, PHONE)]);
 await app.finish();

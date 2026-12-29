@@ -1,7 +1,7 @@
-// The easiest mode starts like the real test and uncovers one step of reasoning at a time, never the
-// answer itself. Pure functions, no DOM.
+// The easiest mode starts like the real test. Its guide points at the page and explains one step of
+// reasoning at a time, never naming the answer. Pure functions, no DOM.
 import { kindOf } from './grading.ts';
-import type { Part, Question } from './types.ts';
+import type { GuideLevel, Part, Question } from './types.ts';
 
 /** `steps` keeps its positions; a removed step is empty. */
 export interface EasyHints { kind: string; dropped: number[]; notes: { text: string; note: string }[]; steps: string[] }
@@ -75,20 +75,52 @@ const THINKING: Record<string, [find: string[], use: string[]]> = {
     ['Vị trí nào có câu trước nói đúng điều đó?', 'Đọc thử cả đoạn xem có liền mạch không.']],
 };
 
-export interface GuidedStep { title: string; think: string[] }
-/** The four steps to follow for a question, in the order to think during the test. */
-export function guidedSteps(kind: string, part: Part): GuidedStep[] {
+/** The four stages of a question, in the order to think during the test. */
+function stages(kind: string, part: Part): { title: string; think: string[] }[] {
   const [find, use] = THINKING[kindOf(kind, part)], reading = part === 7;
   return [
     reading
-      ? { title: 'Đọc câu hỏi', think: ['Đọc câu hỏi trước, khoan đọc bài.', 'Chọn từ khóa: tên người, ngày, con số, danh từ chính. Câu này hỏi kiểu gì?'] }
+      ? { title: 'Đọc câu hỏi', think: ['Đọc câu hỏi trước, khoan đọc bài.', 'Chọn từ khóa: tên người, ngày, con số, danh từ chính.', 'Câu này hỏi kiểu gì?'] }
       : { title: 'Nhìn đáp án', think: [
         'Khoan đọc câu, chỉ so 4 đáp án với nhau.',
-        `Cùng gốc từ: từ loại. Cùng động từ: chia động từ. Khác nghĩa: từ vựng. Có because, despite, during: giới từ hay liên từ.${part === 6 ? ' Cả câu dài: điền câu.' : ''}`] },
+        'Cùng gốc từ: từ loại hoặc chia động từ.', 'Khác nghĩa: từ vựng.', 'Có because, despite: giới từ, liên từ.',
+        ...(part === 6 ? ['Bốn câu dài: điền câu.'] : [])] },
     { title: reading ? 'Tìm bằng chứng' : 'Tìm dấu hiệu', think: find },
     { title: reading ? 'Hiểu bằng chứng' : 'Áp công thức', think: use },
-    { title: 'Loại đáp án', think: reading
-      ? ['Bỏ đáp án trái với bài, hoặc bài không nhắc tới.', 'Tự bỏ 2 đáp án trước khi bấm tiếp.']
-      : ['Bỏ đáp án sai loại từ hoặc sai nghĩa.', 'Tự bỏ 2 đáp án trước khi bấm tiếp.'] },
+    { title: 'Loại đáp án', think: [reading ? 'Bỏ đáp án trái với bài, hoặc bài không nhắc tới.' : 'Bỏ đáp án sai loại từ hoặc sai nghĩa.', 'Bạn bỏ được 2 đáp án nào?'] },
   ];
+}
+
+/** What a guide step points at. `context` is where the clue is: the sentence, or the passage. */
+export type Target = 'options' | 'question' | 'context' | { clue: string } | { option: number };
+/** What the page shows once a step was reached. `hints` is logged: 0 none, 1 to 4 the stage reached, 5 two options crossed out. */
+export interface Revealed { hints: number; clues: boolean; dropped: number[] }
+export interface GuideStep extends Revealed { title: string; lines: string[]; target: Target; think: boolean }
+
+/**
+ * Level 0 asks a question before every finding and points at each clue and each wrong option.
+ * Level 1 shows the finding of each stage at once. Level 2 only asks the questions.
+ */
+export function guideSteps(question: Question, part: Part, level: GuideLevel): GuideStep[] {
+  const { kind, dropped, notes, steps } = easyHints(question), out: GuideStep[] = [];
+  const letters = (list: number[]) => list.map((i) => 'ABCD'[i]).join(' và '), left = [0, 1, 2, 3].filter((i) => !dropped.includes(i));
+  const places: Target[] = [part === 7 ? 'question' : 'options', 'context', part === 7 ? 'context' : 'options', 'options'];
+  const noted = notes.map((n) => `${n.text}: ${n.note}`);
+  const findings = [[`Dạng câu: ${kind}`, steps[0]], [...(level === 0 ? [] : noted), steps[1]], steps.slice(2), []].map((lines) => lines.filter(Boolean));
+  const last = [`Còn ${letters(left)}.`, part === 7 ? 'So từng đáp án với bằng chứng, rồi bấm chọn.' : 'Đặt từng đáp án vào chỗ trống, đọc to cả câu, rồi bấm chọn.'];
+  stages(question.kind, part).forEach(({ title, think }, i) => {
+    const add = (step: Pick<GuideStep, 'lines' | 'target'> & Partial<GuideStep>) => out.push({ title: `${i + 1}. ${title}`, think: false, hints: i + 2, clues: i > 0, dropped: [], ...step });
+    if (level !== 1) add({ lines: think, target: places[i], think: true, hints: i + 1, clues: level === 0 && i > 1 });
+    if (level === 2) return;
+    if (level === 0 && i === 1) notes.forEach((n, k) => add({ title: `${i + 1}. ${title}${notes.length > 1 ? ` (${k + 1}/${notes.length})` : ''}`, lines: [n.note], target: { clue: n.text } }));
+    if (findings[i].length) add({ lines: findings[i], target: i ? 'context' : places[0] });
+    if (i < 3) return;
+    if (level === 0) dropped.forEach((option, k) => {
+      const [word, pos, meaning] = question.options[option];
+      add({ title: `Loại ${letters([option])}`, target: { option }, dropped: dropped.slice(0, k + 1),
+        lines: [pos === 'ý' ? meaning : `${word}: ${pos}, ${meaning}`, part === 7 ? 'Không khớp với bằng chứng, nên loại.' : 'Không khớp với dấu hiệu vừa tìm, nên loại.'] });
+    });
+    add({ title: level === 0 ? 'Chọn 1 trong 2' : `${i + 1}. ${title}`, target: 'options', dropped, lines: level === 0 ? last : [`Loại ${letters(dropped)}.`, ...last] });
+  });
+  return out;
 }
