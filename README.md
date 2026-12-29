@@ -27,7 +27,7 @@ npm start            # http://127.0.0.1:8787
 
 The server has no login and listens on localhost only. To use it from a phone, put a private HTTPS proxy in front of it, for example `tailscale serve --bg 8787`. Don't expose it to the internet.
 
-`./deploy.sh <ssh-host>` builds the app, copies it to a Linux machine and runs it there as a systemd user service. The server only needs Node.
+`./deploy.sh <ssh-host>` builds the app, copies it to a Linux machine and runs it there with Docker Compose. The server needs Docker, and Node 22.18 or later for `scripts/log.ts`. The event log (`data/`) and the question bank (`tests-data/`) stay in the app's folder on the server and are mounted into the container, never copied into the image. To try a build next to the live one, use another port and folder: `PORT=8788 ./deploy.sh <ssh-host> toeic-practice-trial`.
 
 ## Question bank
 
