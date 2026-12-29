@@ -6,16 +6,19 @@ import type { TestEntry } from '../lib/types.ts';
 import { Exam } from './exam.tsx';
 import { FindEvidence } from './find.tsx';
 import { LoadError, Loading, WithTest } from './frame.tsx';
+import { WordLookup } from './lookup.tsx';
 import { Home, type Run } from './home.tsx';
 import { Results } from './results.tsx';
 import { RetrySession, SimilarSession } from './review.tsx';
 import { StepsTest } from './steps.tsx';
+import { WarmUp } from './warm-up.tsx';
 
 type Screen =
   | { name: 'home' }
   | { name: 'run'; run: Run }
   | { name: 'similar'; rounds: DailyPlan['rounds'] }
   | { name: 'find' }
+  | { name: 'words' }
   | { name: 'retry'; questions: string[] }
   | { name: 'results'; attempt: string };
 
@@ -57,17 +60,22 @@ export function App() {
 
   if (!index) return <Loading />;
   if (index === 'error') return <LoadError onHome={() => location.reload()} />;
-  switch (screen.name) {
-    case 'home': return <Home index={index} onRun={(run) => setScreen({ name: 'run', run })} onPractise={(rounds) => setScreen({ name: 'similar', rounds })} onFind={() => setScreen({ name: 'find' })} onResults={showResults} />;
+  // A mock exam has no dictionary, and warm-up cards must not give the meaning away.
+  const lookup = screen.name !== 'home' && screen.name !== 'words' && !(screen.name === 'run' && screen.run.style !== 'steps');
+  return <>{content(index)}{lookup && <WordLookup />}</>;
+
+  function content(index: TestEntry[]) { switch (screen.name) {
+    case 'home': return <Home index={index} onRun={(run) => setScreen({ name: 'run', run })} onPractise={(rounds) => setScreen({ name: 'similar', rounds })} onFind={() => setScreen({ name: 'find' })} onWords={() => setScreen({ name: 'words' })} onResults={showResults} />;
     case 'similar': return <SimilarSession index={index} rounds={screen.rounds} onHome={goHome} />;
     case 'find': return <FindEvidence index={index} onHome={goHome} />;
+    case 'words': return <WarmUp onHome={goHome} />;
     case 'retry': return <RetrySession questions={screen.questions} onHome={goHome} />;
     case 'results': return <Results attempt={screen.attempt} onHome={goHome} onRetry={(questions) => setScreen({ name: 'retry', questions })} />;
     case 'run': {
       const { run } = screen, Mode = run.style === 'steps' ? StepsTest : Exam;
       return <WithTest id={run.test} onHome={goHome}>{(test) => <Mode run={run} test={test} onHome={goHome} onResults={showResults} />}</WithTest>;
     }
-  }
+  } }
 }
 
 async function installWorker(tests: TestEntry[], onUpdate: () => void) {
@@ -82,7 +90,7 @@ async function installWorker(tests: TestEntry[], onUpdate: () => void) {
   void worker.ready.then(async () => {
     if (!worker.controller) await new Promise((resolve) => worker.addEventListener('controllerchange', resolve, { once: true }));
     // Fetch everything once through the worker so the whole question bank works offline.
-    for (const file of ['index', ...tests.map((t) => t.id)]) await fetch(`/tests/${file}.json`).then((r) => r.arrayBuffer()).catch(() => {});
+    for (const file of ['index', 'words', ...tests.map((t) => t.id)]) await fetch(`/tests/${file}.json`).then((r) => r.arrayBuffer()).catch(() => {});
     document.documentElement.dataset.offlineReady = '';
   });
   return registration;

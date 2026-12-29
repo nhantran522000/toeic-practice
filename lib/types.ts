@@ -36,6 +36,10 @@ export interface DraftEvent extends BaseEvent {
   type: 'draft'; test: string; part: Part | 'all'; answers: Record<string, number | null>;
   times: Record<string, number>; position: number; style?: 'steps'; discarded?: boolean;
 }
-export type LogEvent = AnswerEvent | SubmitEvent | DraftEvent;
+/** A word looked up while working. */
+export interface LookupEvent extends BaseEvent { type: 'lookup'; word: string; sentence: string; found: boolean }
+/** A vocabulary card in the warm-up. */
+export interface WordEvent extends BaseEvent { type: 'word'; word: string; sentence: string; known: boolean }
+export type LogEvent = AnswerEvent | SubmitEvent | DraftEvent | LookupEvent | WordEvent;
 export interface EventPage { server: string; events: LogEvent[]; cursor: number; more: boolean }
 export interface AppendResult { server: string; saved: number; rejected: (string | null)[] }

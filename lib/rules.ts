@@ -4,7 +4,7 @@ import type { AnswerEvent, DraftEvent, LogEvent, Part } from './types.ts';
 
 export const INTERVALS = [1, 3, 7]; // days until the next round after 0, 1, 2 passed rounds
 export const ROUND = 2; // fresh questions to answer correctly, without a miss, to pass a round
-export const DAILY_LIMIT = 20; // fresh questions per day
+export const DAILY_LIMIT = 6; // fresh questions per day
 export const FAST_SECONDS = 30; // Part 5 questions in the final round must be answered within this time
 
 export interface SkillState { level: number; streak: number; due: string; misses: number; mastered: boolean }

@@ -6,7 +6,8 @@ An installable web app for practising TOEIC Reading (Parts 5, 6 and 7) until eve
 
 - **Step by step:** name the question kind, colour the parts of speech, tap the clues, then eliminate and choose. Each step is graded and corrected on screen.
 - **Mock exam:** timed, with nothing graded until you submit.
-- **Spaced practice with fresh questions:** repeating a missed question mostly tests memory, so the app practises its *kind* instead. After 1, 3 and 7 days it gives two unseen questions of that kind, taken from the last tests, and a miss starts the kind over. Answers in the last round of Part 5 must take 30 seconds or less. At most 20 questions a day. Kinds that are rare in most banks are topped up with original questions (`lib/extra-questions.ts`).
+- **Spaced practice with fresh questions:** repeating a missed question mostly tests memory, so the app practises its *kind* instead. After 1, 3 and 7 days it gives two unseen questions of that kind, taken from the last tests, and a miss starts the kind over. Answers in the last round of Part 5 must take 30 seconds or less. At most 6 questions a day. Kinds that are rare in most banks are topped up with original questions (`lib/extra-questions.ts`).
+- **Vocabulary:** outside mock exams, tap a word in the text to see its meaning and hear it; inside answers and tappable text, press "Tra từ" first. Looked-up words return in a short daily warm-up together with recent answers, after 1, 3 and 7 days.
 - **Part 7 in small pieces:** practice shows only the lines around the evidence, with the whole passage one tap away. A separate daily exercise asks only for the sentence that proves the answer, in a short unseen passage that grows slowly after good days.
 - **Offline and multi-device:** answers are kept in the browser and synced when the server is reachable. A test started on one device can be resumed on another.
 - **Learning log:** `npm run log` shows weak question kinds and which step goes wrong.
@@ -31,6 +32,7 @@ The server has no login and listens on localhost only. To use it from a phone, p
 
 The repository includes one short sample test. To use your own, create `tests-data/` with the same structure as `sample/`; it is ignored by git.
 
+- `words.json` (optional): `{ "budget": ["n · ngân sách"] }`, the dictionary for word lookups, keyed by lower-case word.
 - `index.json`: `[{ id, title, counts: { "5": 30, "6": 16, "7": 54 } }]`. Titles ending in `Test <n>` are grouped by what comes before it.
 - `<id>.json`: `{ id, title, groups: [{ part, passage, questions }] }`
 
@@ -54,9 +56,10 @@ The app is one static page that runs entirely in the browser, because it has to 
 | --- | --- |
 | `app/api/events` | Read and append events |
 | `app/tests/[file]`, `app/sw.js` | Question bank, and a service worker that lists the files of the current build |
-| `components/` | Screens: `home`, `exam`, `steps`, `review`, `find`, `results` |
+| `components/` | Screens: `home`, `exam`, `steps`, `review`, `find`, `warm-up`, `results` |
 | `lib/rules.ts`, `lib/grading.ts` | Practice schedule and step grading, no DOM |
 | `lib/practice.ts` | Picks fresh questions and cuts passages down to the evidence |
+| `lib/words.ts` | Dictionary lookups and the choice of warm-up words |
 | `lib/store.ts` | Local log in IndexedDB, and sync |
 | `lib/event-log.ts` | SQLite storage and daily backups |
 | `lib/legacy.ts` | Imports events saved by the first version |

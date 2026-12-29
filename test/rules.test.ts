@@ -48,14 +48,14 @@ test('Parts 5 and 6 share skills; evidence searches change nothing but are remem
 test('the daily plan is limited, takes the oldest kinds first, and finishes started rounds', () => {
   const misses = Array.from({ length: 12 }, (_, i) => miss(i < 11 ? 2 : 1, { kind: `k${i}`, question: `t1-${101 + i}` })), today = '2027-01-03';
   const plan = dailyPlan(computeProgress(misses), misses, today);
-  assert.deepEqual([plan.total, plan.rounds.length, plan.waiting, plan.rounds[0].skill], [20, 10, 2, 'grammar|k11']);
+  assert.deepEqual([plan.total, plan.rounds.length, plan.waiting, plan.rounds[0].skill], [6, 3, 9, 'grammar|k11']);
   const later = [...misses, fresh(3, true, { skill: 'grammar|k11' })];
-  assert.deepEqual([dailyPlan(computeProgress(later), later, today).rounds[0], dailyPlan(computeProgress(later), later, today).total], [{ skill: 'grammar|k11', count: 1 }, 19]);
+  assert.deepEqual([dailyPlan(computeProgress(later), later, today).rounds[0], dailyPlan(computeProgress(later), later, today).total], [{ skill: 'grammar|k11', count: 1 }, 5]);
   assert.equal(dailyPlan(computeProgress(misses), misses, '2027-01-01').total, 0);
 });
 test('the daily plan alternates grammar and reading', () => {
   const misses = ['a', 'b', 'c'].flatMap((kind, i) => [miss(1, { kind, question: `t1-${101 + i}` }), ...(i ? [] : [miss(1, { kind, part: 7, question: 't1-150' })])]);
-  assert.deepEqual(dailyPlan(computeProgress(misses), misses, '2027-01-02').rounds.map((x) => x.skill), ['grammar|a', 'reading|a', 'grammar|b', 'grammar|c']);
+  assert.deepEqual(dailyPlan(computeProgress(misses), misses, '2027-01-02').rounds.map((x) => x.skill), ['grammar|a', 'reading|a', 'grammar|b']);
 });
 test('arrival order and duplicates do not change the result', () => {
   const log = [miss(1), fresh(2), fresh(2, true, { t: at(2, 10) })];

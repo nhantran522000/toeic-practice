@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { PARTS, PART_NAMES, clock, settings, shortDate, sum } from '../lib/client.ts';
 import { DAILY_LIMIT, computeProgress, dailyPlan, dayOf, splitId, type DailyPlan, type Progress } from '../lib/rules.ts';
 import type { Snapshot } from '../lib/store.ts';
+import { WORDS_PER_DAY } from '../lib/words.ts';
 import type { DraftEvent, LogEvent, Part, TestEntry } from '../lib/types.ts';
 import { useScrollTop, useStore } from './hooks.ts';
 
@@ -11,10 +12,11 @@ interface Props {
   onRun: (run: Run) => void;
   onPractise: (rounds: DailyPlan['rounds']) => void;
   onFind: () => void;
+  onWords: () => void;
   onResults: (attempt: string) => void;
 }
 
-export function Home({ index, onRun, onPractise, onFind, onResults }: Props) {
+export function Home({ index, onRun, onPractise, onFind, onWords, onResults }: Props) {
   const store = useStore(), progress = useMemo(() => computeProgress(store.events), [store.events]);
   const [openTest, setOpenTest] = useState<string | null>(null);
   useScrollTop();
@@ -25,7 +27,7 @@ export function Home({ index, onRun, onPractise, onFind, onResults }: Props) {
   return (
     <div className="page">
       <div className="row between"><h1>Luyện đề</h1><span className="dim small num">{mastered}/{index.length} đề đã thạo</span></div>
-      <Practice progress={progress} events={store.events} onPractise={onPractise} onFind={onFind} />
+      <Practice progress={progress} events={store.events} onPractise={onPractise} onFind={onFind} onWords={onWords} />
       {progress.drafts.slice(0, 3).map((d) => (
         <button key={d.attempt} className="task" data-draft={d.attempt} onClick={() => onRun(d)}>
           <span><b>Làm tiếp {titleOf(d.test)}</b><span className="dim small num">{PART_NAMES[d.part]}{d.style === 'steps' ? ', từng bước' : ', thi thử'} · đã chọn {Object.keys(d.answers).length} câu · {clock(sum(Object.values(d.times)))}</span></span>
@@ -44,18 +46,25 @@ export function Home({ index, onRun, onPractise, onFind, onResults }: Props) {
   );
 }
 
-function Practice({ progress, events, onPractise, onFind }: { progress: Progress; events: LogEvent[] } & Pick<Props, 'onPractise' | 'onFind'>) {
+function Practice({ progress, events, onPractise, onFind, onWords }: { progress: Progress; events: LogEvent[] } & Pick<Props, 'onPractise' | 'onFind' | 'onWords'>) {
   const today = dayOf(new Date()), plan = dailyPlan(progress, events, today), learning = Object.values(progress.skills).filter((s) => !s.mastered);
   const readings = new Set(events.filter((e) => e.type === 'answer' && e.mode === 'find' && dayOf(e.t) === today).map((e) => e.attempt)).size;
   const next = learning.map((s) => s.due).sort()[0];
+  const cards = new Set(events.flatMap((e) => (e.type === 'word' && dayOf(e.t) === today ? e.word : []))).size;
+  const hasWords = events.some((e) => e.type === 'answer' || e.type === 'lookup');
   return (
     <>
+      {hasWords && cards < WORDS_PER_DAY && (
+        <button className="task" data-words onClick={onWords}>
+          <span><b>Khởi động từ vựng</b><span className="dim small">Khoảng 5 phút, từ trong các câu bạn đã làm hoặc đã tra</span></span><span className="arrow">›</span>
+        </button>
+      )}
       {plan.total > 0 ? (
         <button className="task" data-practise onClick={() => onPractise(plan.rounds)}>
-          <span className="count num">{plan.total}</span><span><b>Luyện câu mới cùng dạng</b><span className="dim small">Từ {plan.rounds.length} dạng bạn từng sai{plan.waiting > 0 && `, còn ${plan.waiting} dạng để ngày mai`}</span></span><span className="arrow">›</span>
+          <span className="count num">{plan.total}</span><span><b>Luyện câu mới cùng dạng</b><span className="dim small">Từ {plan.rounds.length} dạng bạn từng sai. Làm xong là nghỉ được.</span></span><span className="arrow">›</span>
         </button>
       ) : learning.length > 0 && (
-        <p className="dim" style={{ marginTop: 12 }}>{plan.waiting ? `Hôm nay đã luyện đủ ${DAILY_LIMIT} câu. Còn ${plan.waiting} dạng để ngày mai.` : `Hôm nay không có dạng nào phải luyện. ${learning.length} dạng đang chờ, gần nhất ngày ${shortDate(next)}.`}</p>
+        <p className="dim" style={{ marginTop: 12 }}>{plan.waiting ? `Hôm nay đã luyện đủ ${DAILY_LIMIT} câu. Nghỉ thôi, mai luyện tiếp.` : `Hôm nay không có dạng nào phải luyện. ${learning.length} dạng đang chờ, gần nhất ngày ${shortDate(next)}.`}</p>
       )}
       <button className="task" data-find onClick={onFind}>
         <span><b>Tìm bằng chứng Part 7</b><span className="dim small">{readings ? `Hôm nay đã làm ${readings} bài. Có thể làm thêm.` : 'Mỗi ngày một bài ngắn, chỉ cần tìm câu chứa bằng chứng'}</span></span><span className="arrow">›</span>

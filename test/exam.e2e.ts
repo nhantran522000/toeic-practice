@@ -102,6 +102,11 @@ done('a second device sees the same score, and three timely rounds of fresh ques
 
 await mac.click('[data-find]');
 await mac.waitForSelector('.sentences .unit');
+await mac.click('.lookup');
+await mac.click('.sentences [data-unit="1"]');
+await mac.waitForSelector('.sheet');
+assert.equal(await mac.locator('.unit.clue').count(), 0); // the armed tap looks up a word instead of choosing the sentence
+await mac.click('[data-close]');
 const tapped = groups.find((g) => g.part === 7)!;
 for (const [i] of tapped.questions.entries()) {
   await mac.click('.sentences [data-unit="1"]');
@@ -114,6 +119,22 @@ assert.match(await mac.textContent('h1') ?? '', /Tìm đúng \d\/2 chỗ/);
 await mac.click('.btn');
 assert.match(await mac.textContent('[data-find]') ?? '', /đã làm 1 bài/);
 done('the evidence search grades tapped sentences and shows the solution');
+
+await mac.click('[data-words]');
+for (let first = true; ; first = false) {
+  await mac.waitForSelector('[data-word], .page');
+  if (!(await mac.locator('[data-word]').count())) break;
+  assert.equal(await mac.locator('.meanings').count(), 0);
+  await mac.click('[data-show]');
+  await mac.waitForSelector('.meanings');
+  if (first) await shot(mac, 'warm-up');
+  await mac.click(first ? '[data-forgotten]' : '[data-known]');
+}
+assert.match(await mac.textContent('h1') ?? '', /Xong \d+ từ/);
+await mac.click('.btn');
+await until(async () => (await app.events()).some((e) => e.type === 'lookup'), 'lookup sync');
+await until(async () => { const cards = (await app.events()).filter((e) => e.type === 'word'); return cards.length > 1 && cards.filter((e) => e.type === 'word' && !e.known).length === 1; }, 'warm-up sync');
+done('a word can be looked up, and the warm-up repeats forgotten words');
 
 await startPart(mac, 7, 'exam');
 await mac.click('[data-option="0"]');

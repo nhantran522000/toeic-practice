@@ -6,6 +6,7 @@ import { extraTest } from '../lib/extra-questions.ts';
 import { causeOfMiss, kindOf } from '../lib/grading.ts';
 import { computeProgress, dailyPlan, dayOf, skillName, skillOf, splitId } from '../lib/rules.ts';
 import { testsDir } from '../lib/test-bank.ts';
+import { wordStates } from '../lib/words.ts';
 import type { LogEvent, Test } from '../lib/types.ts';
 
 const MAX_MISSES = 60;
@@ -43,6 +44,13 @@ export function summarise(events: LogEvent[], loadTest: (id: string) => Test, da
   }
   const reading = recent.filter((e) => e.mode === 'find'), excerpts = recent.filter((e) => e.mode === 'similar' && e.part === 7);
   lines.push(`\n# Part 7 practice, last ${days} days`, `Evidence found: ${reading.filter((e) => e.correct).length}/${reading.length}. Excerpts: ${excerpts.filter((e) => e.correct).length}/${excerpts.length} right, whole passage opened ${excerpts.filter((e) => e.fullPassage).length}x`);
+
+  const since = events.filter((e) => e.t > now - days * 864e5), cards = since.filter((e) => e.type === 'word'), words = [...wordStates(events).values()];
+  lines.push(
+    `\n# Vocabulary, last ${days} days`,
+    `Looked up: ${tally(since.flatMap((e) => (e.type === 'lookup' ? e.word : [])))}. Not in the dictionary: ${tally(since.flatMap((e) => (e.type === 'lookup' && !e.found ? e.word : [])))}`,
+    `Cards remembered: ${cards.filter((e) => e.known).length}/${cards.length}. Forgotten: ${tally(cards.flatMap((e) => (e.known ? [] : e.word)))}. Words learned: ${words.filter((s) => s.mastered).length}/${words.length}`,
+  );
 
   const stepped = recent.filter((e) => e.steps && e.mode !== 'find');
   const rate = (step: 'kind' | 'color' | 'clue') => {

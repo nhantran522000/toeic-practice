@@ -1,6 +1,7 @@
 // Browser-side settings, formatting and test loading.
 import { extraTest } from './extra-questions.ts';
 import { splitId } from './rules.ts';
+import type { Dictionary } from './words.ts';
 import type { AnswerEvent, Color, Group, Part, Question, Test, TestEntry } from './types.ts';
 
 export const PARTS: Part[] = [5, 6, 7];
@@ -42,6 +43,19 @@ export function loadTest(id: string): Promise<Test> {
     tests.set(id, test);
   }
   return test;
+}
+let words: Promise<Dictionary> | undefined;
+/** The dictionary is optional: without one, every lookup simply finds nothing. */
+export function loadWords(): Promise<Dictionary> {
+  return (words ??= fetch('/tests/words.json').then((res) => (res.ok ? res.json() : {}), () => { words = undefined; return {}; }));
+}
+export const canSpeak = () => 'speechSynthesis' in window;
+export function speak(text: string) {
+  const speech = new SpeechSynthesisUtterance(text);
+  speech.lang = 'en-US';
+  speech.rate = 0.85;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(speech);
 }
 /**
  * Every test that can be loaded now, least suitable for extra practice first: tests in the format
