@@ -1,11 +1,13 @@
 export type Part = 5 | 6 | 7;
 export type Color = 'y' | 'b' | 'g' | 'p';
+export type Difficulty = 1 | 2 | 3;
 export type Option = [word: string, partOfSpeech: string, meaning: string];
 
 export interface Mark { text: string; color: Color | ''; clue: boolean; strike: boolean; note: string }
 export interface Question {
   n: number; text: string; options: Option[]; answer: number;
   kind: string; steps: string[]; explanation: string; marks: Mark[];
+  difficulty?: Difficulty; // missing when the question bank has not been rated
 }
 export interface Group { part: Part; passage: string; questions: Question[] }
 export interface Test { id: string; title: string; groups: Group[] }
@@ -37,7 +39,7 @@ export interface SubmitEvent extends BaseEvent {
 }
 export interface DraftEvent extends BaseEvent {
   type: 'draft'; test: string; part: Part | 'all'; answers: Record<string, number | null>;
-  times: Record<string, number>; position: number; style?: Style; discarded?: boolean;
+  times: Record<string, number>; position: number; flags?: number[]; style?: Style; discarded?: boolean;
 }
 /** A word looked up while working. */
 export interface LookupEvent extends BaseEvent { type: 'lookup'; word: string; sentence: string; found: boolean }

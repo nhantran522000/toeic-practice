@@ -59,7 +59,7 @@ async function walk(part: Part, device: Device) {
       await page.click('[data-leave]');
       await page.click('[data-draft]');
       await page.waitForSelector('.topbar');
-      assert.match(await page.textContent('.topbar') ?? '', /Câu 2\//);
+      assert.match(await page.textContent('.topbar') ?? '', /làm 1\//);
     } else await page.click(i === queue.length - 1 ? '[data-finish]' : '[data-next]');
   }
   await page.waitForSelector('.score');
@@ -107,5 +107,34 @@ async function walkEasy(part: Part, device: Device) {
   assert.deepEqual(await saved(), queue.map((_, i) => [[2, true], [1, false]][i] ?? [0, true]));
   done(`Part ${part}: the guide shows the clue, crosses out the wrong options, and can be left early`);
 }
-await Promise.all([walk(5, PHONE), walk(6, DESKTOP), walk(7, PHONE), walkEasy(5, PHONE), walkEasy(6, DESKTOP), walkEasy(7, PHONE)]);
+/** A flagged question is skipped until the others are done; the drawer opens any question, also an answered one. */
+async function walkMap() {
+  const own = await setUp(), { page } = await own.open(PHONE), [a, b, ...rest] = groups.filter((g) => g.part === 5).flatMap((g) => g.questions);
+  const at = (n: number) => page.waitForSelector(`[data-question="${n}"]`), answer = async (option: number) => { await page.click(`[data-option="${option}"]`); await page.waitForSelector('.notice'); };
+  await page.goto(own.url);
+  await startPart(page, 5, 'easy');
+  await at(a.n);
+  await page.click(`[data-flag="${a.n}"]`);
+  await at(b.n);
+  await page.waitForTimeout(300);
+  await page.reload();
+  await page.click('[data-draft]');
+  await at(b.n);
+  await answer((b.answer + 1) % 4);
+  await page.click('[data-next]');
+  await at(rest[0].n);
+  await page.click('[data-map]');
+  await shot(page, 'drawer-easy');
+  await page.click(`[data-jump="${b.n}"]`);
+  await page.waitForSelector('.notice.bad');
+  assert.equal(await page.locator('[data-option]').count(), 0, 'an answer cannot be changed');
+  await page.click('[data-next]');
+  for (const q of [...rest, a]) { await at(q.n); await answer(q.answer); if (q !== a) await page.click('[data-next]'); }
+  await page.click('[data-finish]');
+  await page.waitForSelector('.score');
+  assert.equal(await page.textContent('.score'), `${rest.length + 1}/${rest.length + 2}`);
+  await own.finish();
+  done('a flagged question comes back last, and the drawer reopens an answered one');
+}
+await Promise.all([walkMap(), walk(5, PHONE), walk(6, DESKTOP), walk(7, PHONE), walkEasy(5, PHONE), walkEasy(6, DESKTOP), walkEasy(7, PHONE)]);
 await app.finish();

@@ -8,6 +8,7 @@ import { allEvents, record } from '../lib/store.ts';
 import type { Group, Question, TestEntry } from '../lib/types.ts';
 import { Frame, LoadError, Loading, Notice, WithTest, type BarProps } from './frame.tsx';
 import { useKeys, useScrollTop, useStopwatch } from './hooks.ts';
+import { QuestionTools } from './question-map.tsx';
 import { AskInSteps, type Graded } from './steps.tsx';
 import { OptionButtons, Prompt, Solution, Source, highlight, passageMarks } from './text.tsx';
 
@@ -55,7 +56,7 @@ function Session({ items, onHome }: { items: Item[]; onHome: () => void }) {
           setMissed(!result.correct);
           await record({ id: crypto.randomUUID(), t: Date.now(), type: 'answer', mode: skill ? 'similar' : 'retry', device: device(), attempt, question: id, part: group.part, kind: question.kind, ...(skill && { skill }), ...result });
         };
-        const bar: BarProps = { left: 'Dừng', middle: `${skill ? 'Luyện' : 'Làm lại'}, còn ${queue.length} câu`, right: test.title, onLeave: onHome };
+        const bar: BarProps = { left: 'Dừng', middle: `${skill ? 'Luyện' : 'Làm lại'}, còn ${queue.length} câu`, right: test.title, onLeave: onHome, tools: <QuestionTools question={question} /> };
         if (skill) return <DirectAnswer key={turn} {...{ skill, group, shown, question, bar }} onSave={save} onNext={next} />;
         return (
           <AskInSteps key={turn} group={shown} question={question} bar={bar} onNext={next} onGraded={async (result) => {

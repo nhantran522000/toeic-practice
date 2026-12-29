@@ -21,18 +21,33 @@ await phone.click(`[data-option="${questions[0].answer}"]`);
 await phone.click('[data-next]');
 assert.equal(await phone.locator('.right, .wrong').count(), 0);
 await fits(phone, 'exam');
+const second = questions[1].n, first5 = questions[0].n;
+assert.equal(await phone.getAttribute('.level', 'data-level'), String(questions[1].difficulty));
+await phone.click(`[data-flag="${second}"]`);
+await phone.click('[data-map]');
+await fits(phone, 'question drawer');
+await shot(phone, 'drawer');
+assert.equal(await phone.locator('.drawer [data-jump]').count(), count);
+assert.equal(await phone.locator('.drawer .done').count(), 1);
+assert.equal(await phone.locator(`.drawer [data-jump="${second}"] .flag`).count(), 1);
+await phone.click(`[data-jump="${first5}"]`);
+assert.equal(await phone.locator('.drawer').count(), 0);
+await phone.waitForSelector(`[data-question="${first5}"] .picked`);
+await phone.click('[data-next]');
 await phone.waitForTimeout(300); // let the draft reach IndexedDB before closing
 await phone.reload();
 await phone.click('[data-draft]');
 await phone.waitForSelector('.topbar');
 assert.match(await phone.textContent('.topbar') ?? '', new RegExp(`Câu ${questions[1].n} chọn 1/${count}`));
-done('works offline and resumes after a restart');
+assert.equal(await phone.getAttribute(`[data-flag="${second}"]`, 'aria-pressed'), 'true');
+done('works offline, resumes after a restart, and keeps flags; the drawer jumps to a question');
 
 for (const q of questions.slice(1)) {
   if (q !== blank) await phone.click(`[data-option="${q === wrong ? other(q) : q.answer}"]`);
   await phone.click('[data-next]');
 }
 assert.match(await phone.textContent('.page') ?? '', /Còn 1 câu/);
+assert.match(await phone.textContent('.page') ?? '', /làm sau 1 câu/);
 await fits(phone, 'overview');
 await phone.click('[data-submit]');
 await phone.waitForSelector('.score');
@@ -173,6 +188,11 @@ assert.deepEqual((await app.events()).flatMap((e) => (e.type === 'play' ? e.firs
 done('both games give hints, repeat a missed question, and uncover pieces');
 
 await startPart(mac, 7, 'exam');
+const last7 = tapped.questions.at(-1)!.n;
+await mac.click('[data-map]');
+await shot(mac, 'drawer-desktop');
+await mac.click(`[data-jump="${last7}"]`);
+await mac.waitForSelector(`[data-question="${last7}"]`);
 await mac.click('[data-option="0"]');
 await mac.click('[data-leave]');
 await until(async () => (await app.events()).some((e) => e.type === 'draft' && e.part === 7 && Object.keys(e.answers).length), 'draft sync');

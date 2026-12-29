@@ -4,7 +4,10 @@ import { loadTest } from '../lib/client.ts';
 import type { Test } from '../lib/types.ts';
 import { useScrollTop } from './hooks.ts';
 
-export interface BarProps { left: string; middle: ReactNode; right?: string; onLeave: () => void }
+export interface BarProps { left: string; middle: ReactNode; right?: string; onLeave: () => void;
+  /** A line above the question, such as its difficulty. */
+  tools?: ReactNode;
+}
 
 export const Loading = () => <p className="loading">Đang mở…</p>;
 export const Notice = ({ good, children }: { good: boolean; children: ReactNode }) => <p className={`notice ${good ? 'good' : 'bad'}`} role="status">{children}</p>;
@@ -15,6 +18,7 @@ export function Frame({ bar, layout = '', actions, children }: { bar: BarProps; 
   return (
     <>
       <div className="topbar"><button data-leave onClick={bar.onLeave}>{bar.left}</button><span className="num">{bar.middle}</span><span className="dim small">{bar.right}</span></div>
+      {bar.tools && <div className={`tools ${layout}`}>{bar.tools}</div>}
       <main className={`work ${layout}`}>{children}</main>
       {actions && <div className="bottombar">{actions}</div>}
     </>

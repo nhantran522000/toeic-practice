@@ -68,7 +68,8 @@
        "strike": true,
        "note": ""
       }
-     ]
+     ],
+     "difficulty": 1
     }
    ]
   },
@@ -124,7 +125,8 @@
        "strike": false,
        "note": "việc lặp lại => hiện tại đơn"
       }
-     ]
+     ],
+     "difficulty": 1
     }
    ]
   },
@@ -180,7 +182,8 @@
        "strike": false,
        "note": "___ + S + V => liên từ"
       }
-     ]
+     ],
+     "difficulty": 2
     }
    ]
   },
@@ -228,7 +231,8 @@
        "strike": false,
        "note": "a pinch of: một nhúm"
       }
-     ]
+     ],
+     "difficulty": 2
     }
    ]
   },
@@ -276,7 +280,8 @@
        "strike": false,
        "note": "has been + V-ed => bị động"
       }
-     ]
+     ],
+     "difficulty": 1
     },
     {
      "n": 132,
@@ -318,7 +323,8 @@
        "strike": false,
        "note": "that day = Saturday"
       }
-     ]
+     ],
+     "difficulty": 3
     }
    ]
   },
@@ -373,7 +379,8 @@
        "strike": false,
        "note": "trimming = cut back"
       }
-     ]
+     ],
+     "difficulty": 1
     },
     {
      "n": 148,
@@ -422,7 +429,8 @@
        "strike": false,
        "note": "dòng River Road"
       }
-     ]
+     ],
+     "difficulty": 3
     }
    ]
   }

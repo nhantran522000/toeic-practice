@@ -5,6 +5,7 @@ import { record } from '../lib/store.ts';
 import type { AnswerEvent, DraftEvent, Test } from '../lib/types.ts';
 import type { Run } from './home.tsx';
 import { useKeys, useScrollTop } from './hooks.ts';
+import { MapButton, MapDrawer, QuestionMap, QuestionTools } from './question-map.tsx';
 import { OptionButtons, Passage, Prompt } from './text.tsx';
 
 const SECONDS_PER_QUESTION = { 5: 20, 6: 30, 7: 60 }, FULL_TEST_SECONDS = 75 * 60, AUTOSAVE_SECONDS = 15;
@@ -14,13 +15,18 @@ export function Exam({ run, test, onHome, onResults }: { run: Run; test: Test; o
   const groups = test.groups.filter((g) => run.part === 'all' || g.part === run.part), total = sum(groups.map((g) => g.questions.length));
   const target = run.part === 'all' ? FULL_TEST_SECONDS : sum(groups.map((g) => g.questions.length * SECONDS_PER_QUESTION[g.part]));
   const [at, setAt] = useState(Math.min(run.position, groups.length - 1)), [overview, setOverview] = useState(false);
-  const [answers, setAnswers] = useState(run.answers), [times, setTimes] = useState(run.times);
+  const [answers, setAnswers] = useState(run.answers), [times, setTimes] = useState(run.times), [flags, setFlags] = useState(run.flags ?? []);
+  const [map, setMap] = useState(false), [jumped, setJumped] = useState<{ n: number }>(); // a new object scrolls again
   const last = useRef(0), ticks = useRef(0), closed = useRef(false);
   const spent = sum(Object.values(times)), chosen = Object.keys(answers).length;
   useScrollTop(overview ? 'overview' : at);
+  useEffect(() => {
+    const question = jumped && document.querySelector(`[data-question="${jumped.n}"]`)?.closest('.question');
+    if (question?.previousElementSibling) question.scrollIntoView(); else if (question) scrollTo(0, 0); // the first one starts with its passage
+  }, [jumped]);
 
   const save = (changes: Partial<DraftEvent> = {}) =>
-    record({ id: `draft-${run.attempt}`, t: Date.now(), type: 'draft', device: device(), attempt: run.attempt, test: run.test, part: run.part, answers, times, position: at, ...changes });
+    record({ id: `draft-${run.attempt}`, t: Date.now(), type: 'draft', device: device(), attempt: run.attempt, test: run.test, part: run.part, answers, times, position: at, flags, ...changes });
   /** Stops the clock, so a late autosave can't bring back a finished test. */
   const close = async (work: () => Promise<void>, then: () => void) => {
     if (closed.current) return;
@@ -55,6 +61,16 @@ export function Exam({ run, test, onHome, onResults }: { run: Run; test: Test; o
     setOverview(false);
     void save({ position });
   };
+  const jump = (n: number) => {
+    setMap(false);
+    go(groups.findIndex((g) => g.questions.some((q) => q.n === n)));
+    setJumped({ n });
+  };
+  const flag = (n: number) => {
+    const next = flags.includes(n) ? flags.filter((f) => f !== n) : [...flags, n];
+    setFlags(next);
+    void save({ flags: next });
+  };
   const pick = (number: number, option: number) => {
     const next = { ...answers, [number]: option };
     setAnswers(next);
@@ -77,14 +93,13 @@ export function Exam({ run, test, onHome, onResults }: { run: Run; test: Test; o
     else if (group.questions.length === 1 && 'abcd'.includes(key)) pick(first, 'abcd'.indexOf(key));
   });
 
+  const list = { groups, chosen: new Set(Object.keys(answers).map(Number)), flags, onJump: jump };
   if (overview) {
     return (
       <div className="page">
         <h1>{test.title}, {PART_NAMES[run.part]}</h1>
-        <p className="dim" style={{ marginTop: 6 }}>{chosen < total ? `Còn ${total - chosen} câu chưa chọn. Câu bỏ trống tính là sai.` : 'Đã chọn đủ tất cả các câu.'}</p>
-        <div className="grid num">
-          {groups.map((g, i) => g.questions.map((q) => <button key={q.n} className={q.n in answers ? 'filled' : ''} aria-label={`Câu ${q.n}, ${q.n in answers ? 'đã chọn' : 'chưa chọn'}`} onClick={() => go(i)}>{q.n}</button>))}
-        </div>
+        <p className="dim" style={{ marginTop: 6 }}>{chosen < total ? `Còn ${total - chosen} câu chưa chọn. Câu bỏ trống tính là sai.` : 'Đã chọn đủ tất cả các câu.'}{flags.length > 0 && ` Bạn còn đánh dấu làm sau ${flags.length} câu.`}</p>
+        <QuestionMap {...list} />
         <div className="row">
           <button className="btn" data-submit onClick={() => close(submit, () => onResults(run.attempt))}>Nộp bài</button>
           <button className="btn secondary" data-continue onClick={() => setOverview(false)}>Làm tiếp</button>
@@ -97,17 +112,18 @@ export function Exam({ run, test, onHome, onResults }: { run: Run; test: Test; o
     <>
       <div className="topbar">
         <button data-leave onClick={() => close(save, onHome)}>Tạm nghỉ</button>
-        <button data-overview className="num" onClick={() => setOverview(true)}>Câu {first === end ? first : `${first}-${end}`} <span className="dim small">chọn {chosen}/{total}</span></button>
-        <span className="num" title={`Mục tiêu ${clock(target)}`}><span id="clock" className={spent > target ? 'over' : ''}>{clock(spent)}</span><span className="dim small">/{clock(target)}</span></span>
+        <MapButton onOpen={() => setMap(true)} label={`Câu ${first === end ? first : `${first}-${end}`}`} note={`chọn ${chosen}/${total}`} />
+        <span className="num" title={`Mục tiêu ${clock(target)}`}><span id="clock" className={spent > target ? 'over' : ''}>{clock(spent)}</span><span className="dim small target">/{clock(target)}</span></span>
       </div>
       <main key={at} className={`work ${group.passage ? 'split' : ''}`}>
         {group.passage && <Passage text={group.passage} />}
-        <div>{group.questions.map((q) => <div key={q.n} className="question"><Prompt question={q} /><OptionButtons question={q} picked={answers[q.n]} onPick={(option) => pick(q.n, option)} /></div>)}</div>
+        <div>{group.questions.map((q) => <div key={q.n} className="question"><QuestionTools question={q} flagged={flags.includes(q.n)} onFlag={() => flag(q.n)} /><Prompt question={q} /><OptionButtons question={q} picked={answers[q.n]} onPick={(option) => pick(q.n, option)} /></div>)}</div>
       </main>
       <div className="bottombar">
         <button className="btn secondary" data-back disabled={!at} onClick={() => go(at - 1)}>Trước</button>
         <button className="btn" data-next onClick={() => go(at + 1)}>{at < groups.length - 1 ? 'Sau' : 'Xem lại và nộp'}</button>
       </div>
+      {map && <MapDrawer {...list} current={first} onClose={() => setMap(false)} onReview={() => { setMap(false); setOverview(true); }} />}
     </>
   );
 }

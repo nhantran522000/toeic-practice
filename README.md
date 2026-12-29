@@ -7,6 +7,7 @@ An installable web app for practising TOEIC Reading (Parts 5, 6 and 7) until eve
 - **Easiest:** starts like the real test. "Hướng dẫn" writes a note beside the question (below it on phones) in two steps: it marks the clue and gives the formula and one test-taking tip (`lib/tips.ts`), then crosses out the wrong options with the reason. The learner can answer at any point; the log records how far it was followed.
 - **Step by step:** name the question kind, colour the parts of speech, tap the clues, then eliminate and choose. Each step is graded and corrected on screen.
 - **Mock exam:** timed, with nothing graded until you submit.
+- **Finding your way:** every question shows how hard it is, and can be flagged to do later. A drawer lists all questions with a green tick on the answered ones; tap one to go to it. In the one-question-at-a-time modes, a flagged question is skipped and comes back last.
 - **Spaced practice with fresh questions:** repeating a missed question mostly tests memory, so the app practises its *kind* instead. After 1, 3 and 7 days it gives two unseen questions of that kind, taken from the last tests, and a miss starts the kind over. Answers in the last round of Part 5 must take 30 seconds or less. At most 6 questions a day. Kinds that are rare in most banks are topped up with original questions (`lib/extra-questions.ts`).
 - **Games:** short untimed rounds made from the question bank: matching words with meanings, and Part 5 questions with only two choices (three, then four, as the learner improves). Each round uncovers a piece of a picture. Games never count as mastery.
 - **Vocabulary:** outside mock exams, tap a word in the text to see its meaning and hear it; inside answers and tappable text, press "Tra từ" first. Looked-up words return in a short daily warm-up together with recent answers, after 1, 3 and 7 days.
@@ -46,6 +47,7 @@ Each question has:
 | `options`, `answer` | Four `[word, part of speech, meaning]` entries, and the index of the right one |
 | `kind` | Question kind, matched against the patterns in `lib/grading.ts` |
 | `steps`, `explanation` | The worked solution |
+| `difficulty` | Optional: 1 easy, 2 medium, 3 hard. `node scripts/difficulty.ts --write` rates the whole bank by question kind, word rarity and reading load |
 | `marks` | `{ text, color, clue, strike, note }`; `text` must appear verbatim in the question or passage. Colours: `y` noun, `b` verb, `g` adjective, `p` adverb |
 
 ## How it works

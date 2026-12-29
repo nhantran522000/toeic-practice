@@ -9,7 +9,7 @@ import { GAMES, gameName, type Game } from './games.tsx';
 import { useScrollTop, useStore } from './hooks.ts';
 import { Picture } from './picture.tsx';
 
-export type Run = Pick<DraftEvent, 'attempt' | 'test' | 'part' | 'answers' | 'times' | 'position' | 'style'>;
+export type Run = Pick<DraftEvent, 'attempt' | 'test' | 'part' | 'answers' | 'times' | 'position' | 'flags' | 'style'>;
 interface Props {
   index: TestEntry[];
   onRun: (run: Run) => void;

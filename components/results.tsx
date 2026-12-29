@@ -5,6 +5,7 @@ import { splitId } from '../lib/rules.ts';
 import type { AnswerEvent, SubmitEvent, Test } from '../lib/types.ts';
 import { WithTest } from './frame.tsx';
 import { useScrollTop, useStore } from './hooks.ts';
+import { QuestionTools } from './question-map.tsx';
 import { Recap } from './recap.tsx';
 import { Solution } from './text.tsx';
 
@@ -53,7 +54,7 @@ function Item({ answer, test }: { answer: AnswerEvent; test: Test }) {
   return (
     <details className="item" data-item={question.n} onToggle={(e) => { e.stopPropagation(); if (e.currentTarget.open) setOpened(true); }}>
       <summary><b className="num">{question.n}</b><span className="clip en" lang="en">{question.text || question.options[question.answer][0]}</span><span className="dim small">{note}</span></summary>
-      <div>{opened && <><Recap steps={answer.steps} /><Solution group={group} question={question} choice={answer.choice} /></>}</div>
+      <div>{opened && <><QuestionTools question={question} /><Recap steps={answer.steps} /><Solution group={group} question={question} choice={answer.choice} /></>}</div>
     </details>
   );
 }

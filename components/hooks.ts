@@ -7,6 +7,7 @@ export const useStore = () => useSyncExternalStore(subscribe, getSnapshot, getSe
 /** Keyboard shortcuts for the current screen. Letters arrive in lower case. */
 export function useKeys(handler: (key: string) => void) {
   const onKey = useEffectEvent((e: KeyboardEvent) => {
+    if (document.querySelector('dialog[open]')) return; // the drawer is in front
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
     if (e.key === 'Enter' && document.activeElement?.closest('button, summary')) return; // the browser already clicks it
     handler(e.key.length === 1 ? e.key.toLowerCase() : e.key);

@@ -4,11 +4,12 @@ import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import { COLOR_NAMES, LETTERS, device, numberOf, settings, sum } from '../lib/client.ts';
 import { VOCABULARY, cluesFor, expectedColors, gradeClues, gradeColors, kindOf, kindsFor, splitUnits, type ClueSearch } from '../lib/grading.ts';
 import { allEvents, record } from '../lib/store.ts';
-import type { AnswerEvent, Color, Group, Part, Question, StepLog, Test } from '../lib/types.ts';
+import type { AnswerEvent, Color, DraftEvent, Group, Part, Question, StepLog, Test } from '../lib/types.ts';
 import { AskEasy } from './easy.tsx';
 import { Frame, Loading, Notice, type BarProps } from './frame.tsx';
 import type { Run } from './home.tsx';
 import { useKeys, useStopwatch } from './hooks.ts';
+import { MapButton, MapDrawer, QuestionTools } from './question-map.tsx';
 import { Recap } from './recap.tsx';
 import { English, Passage, PlainOptions, Prompt, Sentence, Solution, highlight, meaningText, passageMarks, tappable, type Decoration } from './text.tsx';
 
@@ -216,6 +217,17 @@ function Review({ group, question, bar, steps, choice, correct, message, onNext,
   );
 }
 
+/** A question answered earlier in this run, opened again from the drawer. */
+function Answered({ group, question, bar, answered, onNext }: Pick<AskProps, 'group' | 'question' | 'bar' | 'onNext'> & { answered: AnswerEvent }) {
+  useKeys((key) => { if (key === 'Enter' || key === 'ArrowRight') onNext(); });
+  return (
+    <Frame bar={bar} layout={splitLayout(group.part)} actions={<button className="btn" data-next onClick={onNext}>Câu tiếp</button>}>
+      <div><Notice good={answered.correct}>{answered.correct ? 'Bạn đã làm đúng câu này.' : 'Bạn đã làm sai câu này.'}</Notice><Solution group={group} question={question} choice={answered.choice} withPassage={false} /></div>
+      {group.part !== 5 && <Passage text={group.passage} decorations={highlight(group.passage, passageMarks(question))} />}
+    </Frame>
+  );
+}
+
 /** One part of a test, question by question: graded step by step, or with hints on request. Answers are saved one by one, so it can be resumed on any device. */
 /** The guide of the easiest mode ends by showing the answer; that is not a point. */
 const byLearner = (e: AnswerEvent) => e.correct && e.hints !== 2;
@@ -223,11 +235,15 @@ const byLearner = (e: AnswerEvent) => e.correct && e.hints !== 2;
 export function StepsTest({ run: { attempt, test: testId, part, style = 'steps' }, test, onHome, onResults }: { run: Run; test: Test; onHome: () => void; onResults: (attempt: string) => void }) {
   const queue = test.groups.filter((g) => g.part === part).flatMap((g) => g.questions.map((q): [Group, Question] => [g, q]));
   const answers = () => allEvents().filter((e): e is AnswerEvent => e.type === 'answer' && e.attempt === attempt);
-  const nextQuestion = () => {
-    const done = answers(), numbers = new Set(done.map(numberOf));
-    return { at: queue.findIndex(([, q]) => !numbers.has(q.n)), done: done.length, right: done.filter(byLearner).length };
+  const saved = allEvents().find((e): e is DraftEvent => e.type === 'draft' && e.attempt === attempt);
+  const [flags, setFlags] = useState(saved?.flags ?? []), [map, setMap] = useState(false);
+  /** The next question without an answer after `from`, then from the start again. Flagged ones come last. */
+  const nextQuestion = (from = -1, later = flags) => {
+    const done = new Set(answers().map(numberOf)), open = [...queue.keys()].filter((i) => !done.has(queue[i][1].n)), first = open.filter((i) => !later.includes(queue[i][1].n));
+    const rest = first.length ? first : open;
+    return { at: rest.find((i) => i > from) ?? rest[0] ?? -1, answered: undefined as AnswerEvent | undefined };
   };
-  const [{ at, done, right }, setPosition] = useState(nextQuestion);
+  const [{ at, answered }, setPosition] = useState(() => nextQuestion());
   const base = () => ({ t: Date.now(), device: device(), attempt });
 
   const finish = async () => {
@@ -239,19 +255,39 @@ export function StepsTest({ run: { attempt, test: testId, part, style = 'steps' 
   useEffect(() => { if (finished) void onFinished(); }, [finished]);
   if (finished) return <Loading />;
 
-  const [group, question] = queue[at];
+  const [group, question] = queue[at], given = answers(), right = given.filter(byLearner).length;
+  const draft = (all: AnswerEvent[], later: number[]): DraftEvent => ({
+    ...base(), id: `draft-${attempt}`, type: 'draft', style, test: testId, part, position: 0, flags: later,
+    answers: Object.fromEntries(all.map((e) => [numberOf(e), e.choice])), times: { 0: sum(all.map((e) => e.seconds)) },
+  });
+  /** Flagging a question also leaves it, since there is no other way to skip one here. */
+  const flag = () => {
+    const off = flags.includes(question.n), next = off ? flags.filter((n) => n !== question.n) : [...flags, question.n];
+    setFlags(next);
+    void record(draft(given, next));
+    if (!off) setPosition(nextQuestion(at, next));
+  };
+  const jump = (n: number) => {
+    setMap(false);
+    if (n !== question.n) setPosition({ at: queue.findIndex(([, q]) => q.n === n), answered: given.find((e) => numberOf(e) === n) });
+  };
   const save = async (result: Graded) => {
     const answer: AnswerEvent = { ...base(), id: `${attempt}-${question.n}`, type: 'answer', mode: style, question: `${testId}-${question.n}`, part: group.part, kind: question.kind, ...result }, all = [...answers(), answer];
-    await record(answer, {
-      ...base(), id: `draft-${attempt}`, type: 'draft', style, test: testId, part, position: 0,
-      answers: Object.fromEntries(all.map((e) => [numberOf(e), e.choice])), times: { 0: sum(all.map((e) => e.seconds)) },
-    });
+    const later = flags.filter((n) => n !== question.n);
+    await record(answer, draft(all, later));
+    setFlags(later);
     if (style === 'easy') return !result.correct ? 'Chưa đúng.' : result.hints === 2 ? 'Nhớ dấu hiệu này cho câu sau nhé.' : result.hints ? 'Đúng.' : 'Đúng, tự làm không cần hướng dẫn!';
     return result.correct ? 'Đúng.' : 'Chưa đúng. Từ ngày mai bạn sẽ luyện câu mới cùng dạng.';
   };
-  const Ask = style === 'easy' ? AskEasy : AskInSteps;
+  const Ask = style === 'easy' ? AskEasy : AskInSteps, onNext = () => setPosition(nextQuestion(at)), isAnswered = given.some((e) => numberOf(e) === question.n);
+  const bar: BarProps = {
+    left: 'Tạm nghỉ', middle: <MapButton onOpen={() => setMap(true)} label={`Câu ${question.n}`} note={`làm ${given.length}/${queue.length}`} />, right: given.length ? `đúng ${right}` : '', onLeave: onHome,
+    tools: <QuestionTools question={question} flagged={flags.includes(question.n)} onFlag={isAnswered ? undefined : flag} />,
+  };
   return (
-    <Ask key={question.n} group={group} question={question} onGraded={save} onNext={() => setPosition(nextQuestion())} onFinish={finish}
-      bar={{ left: 'Tạm nghỉ', middle: `Câu ${done + 1}/${queue.length}`, right: done ? `đúng ${right}` : '', onLeave: onHome }} />
+    <>
+      {answered ? <Answered key={question.n} {...{ group, question, bar, answered, onNext }} /> : <Ask key={question.n} group={group} question={question} onGraded={save} onNext={onNext} onFinish={finish} bar={bar} />}
+      {map && <MapDrawer groups={test.groups.filter((g) => g.part === part)} chosen={new Set(given.map(numberOf))} flags={flags} current={question.n} onJump={jump} onClose={() => setMap(false)} />}
+    </>
   );
 }
