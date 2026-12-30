@@ -1,89 +1,110 @@
 import { useState, type ReactNode } from 'react';
-import { LETTERS, PART_NAMES, clock, findQuestion, numberOf } from '../lib/client.ts';
-import { causeOfMiss } from '../lib/grading.ts';
-import { splitId } from '../lib/rules.ts';
-import type { AnswerEvent, SubmitEvent, Test } from '../lib/types.ts';
-import { WithTest } from './frame.tsx';
-import { useScrollTop, useStore } from './hooks.ts';
-import { QuestionTools } from './question-map.tsx';
-import { Recap } from './recap.tsx';
-import { Solution } from './text.tsx';
+import { useQuery } from '@tanstack/react-query';
+import { Check, ChevronLeft, Clock, X } from 'lucide-react';
+import { LETTERS, clock, sourcesOf, titleOf, type Bank } from '../lib/client.ts';
+import { ALL_PARTS, isSpeaking, isSw, partName } from '../lib/parts.ts';
+import { answersOf, gradesOf, isEmpty } from '../lib/progress.ts';
+import { fullTestScore } from '../lib/score.ts';
+import { buildScreens, splitId, type Sources } from '../lib/screens.ts';
+import { cn } from '../lib/utils.ts';
+import type { AnswerEvent, ExamQuestion, GradeEvent, PartId, ResponseEvent, Screen, SubmitEvent } from '../lib/types.ts';
+import { Explanation } from './explanation.tsx';
+import { useRecording, useStore } from './hooks.ts';
+import { Number } from './question-panel.tsx';
+import { English, Passage } from './text.tsx';
+import { Button } from './ui/button.tsx';
+import { Card, CardTitle } from './ui/card.tsx';
 
-function countBy(list: string[]) {
-  const counts = new Map<string, number>();
-  for (const x of list) counts.set(x, (counts.get(x) ?? 0) + 1);
-  return [...counts].sort((a, b) => b[1] - a[1]);
-}
-const Row = ({ label, children }: { label: string; children: ReactNode }) => <><span>{label}</span><span>{children}</span></>;
+interface Entry { event: AnswerEvent | ResponseEvent; screen: Screen; question: ExamQuestion; sources: Sources; grade?: GradeEvent }
 
-export function Results({ attempt, onHome, onRetry }: { attempt: string; onHome: () => void; onRetry: (questions: string[]) => void }) {
-  const events = useStore().events.filter((e) => e.attempt === attempt), submit = events.find((e): e is SubmitEvent => e.type === 'submit');
-  const answers = events.filter((e): e is AnswerEvent => e.type === 'answer').sort((a, b) => numberOf(a) - numberOf(b));
-  const wrong = answers.filter((e) => !e.correct), shown = answers.filter((e) => e.correct && e.hints === 2), right = answers.filter((e) => e.correct && !shown.includes(e)); // shown: the guide gave the answer
-  useScrollTop();
+export function Results({ bank, attempt, onHome }: { bank: Bank; attempt: string; onHome: () => void }) {
+  const { events } = useStore(), list = answersOf(events, attempt), submit = events.find((e): e is SubmitEvent => e.type === 'submit' && e.attempt === attempt);
+  const { data, isError, refetch } = useQuery({ queryKey: ['sources', attempt], queryFn: () => sourcesOf(bank, list.map((e) => e.question)), staleTime: Infinity });
+  const back = <Button variant="ghost" data-home className="-ml-3" onClick={onHome}><ChevronLeft />Về trang chính</Button>;
+  if (isError) return <Page>{back}<p>Không tải được đề để xem lại. Kiểm tra mạng rồi thử lại.</p><Button onClick={() => void refetch()}>Thử lại</Button></Page>;
+  if (!data) return <Page>{back}<p className="text-muted-foreground">Đang tải…</p></Page>;
+
+  const grades = gradesOf(events), screens = new Map([...data].map(([id, sources]) => [id, buildScreens(sources, ALL_PARTS)]));
+  const entries = list.flatMap((event): Entry[] => {
+    const [test] = splitId(event.question), screen = screens.get(test)?.find((s) => s.questions.some((q) => q.id === event.question));
+    return screen ? [{ event, screen, question: screen.questions.find((q) => q.id === event.question)!, sources: data.get(test)!, grade: grades.get(event.id) }] : [];
+  }).sort((a, b) => ALL_PARTS.indexOf(a.question.part) - ALL_PARTS.indexOf(b.question.part) || a.question.n - b.question.n);
+  const chosen = entries.filter((e) => e.event.type === 'answer'), written = entries.filter((e) => e.event.type === 'response');
+  const wrong = chosen.filter((e) => !right(e)), correct = chosen.filter(right), estimate = submit && fullTestScore(chosen.map((e) => e.event as AnswerEvent));
   return (
-    <WithTest id={splitId(answers[0].question)[0]} onHome={onHome}>
-      {(test) => (
-        <div className="page">
-          <button className="dim" data-home onClick={onHome}>‹ Danh sách đề</button>
-          <p className="dim">{test.title}, {PART_NAMES[submit?.part ?? answers[0].part]}</p>
-          <p className="score num">{right.length}<small>/{answers.length}</small></p>
-          <p className="dim num" style={{ margin: '6px 0 18px' }}>{clock(submit?.seconds ?? 0)}</p>
-          <StepStats answers={answers} />
-          {submit?.style === 'easy' && <div className="stats num"><Row label="Tự làm đúng">{right.filter((e) => !e.hints).length} câu</Row><Row label="Đúng sau khi xem công thức">{right.filter((e) => e.hints === 1).length} câu</Row><Row label="Xem hết hướng dẫn">{shown.length} câu</Row></div>}
-          {wrong.length ? (
-            <>
-              <button className="btn" data-retry onClick={() => onRetry(wrong.map((e) => e.question))}>Làm lại {wrong.length} câu sai</button>
-              {submit?.style !== 'easy' && <p className="dim small" style={{ marginTop: 8 }}>Từ ngày mai app đưa câu mới cùng dạng, cho tới khi bạn thạo dạng đó.</p>}
-              <WeakKinds answers={answers} />
-              <h2>Câu sai</h2>
-              {wrong.map((e) => <Item key={e.id} answer={e} test={test} />)}
-            </>
-          ) : !shown.length && <p className="notice good">Đúng hết.</p>}
-          {shown.length > 0 && <details className="item"><summary><b>Xem hết hướng dẫn ({shown.length})</b></summary><div>{shown.map((e) => <Item key={e.id} answer={e} test={test} />)}</div></details>}
-          {right.length > 0 && <details className="item"><summary><b>Câu đúng ({right.length})</b></summary><div>{right.map((e) => <Item key={e.id} answer={e} test={test} />)}</div></details>}
-        </div>
+    <Page>
+      {back}
+      <h1 className="text-xl font-semibold">{submit ? `Kết quả ${titleOf(bank, submit.test)}` : 'Kết quả luyện tập'}</h1>
+      {chosen.length > 0 && (
+        <Card>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4"><p data-score className="text-4xl font-semibold">{correct.length}/{chosen.length}</p>{submit && <p className="text-muted-foreground">Thời gian {clock(submit.seconds)}</p>}</div>
+          {estimate && <p data-estimate className="mt-1">Khoảng {estimate} điểm trên thang 10-990. Đây là số ước tính.</p>}
+          <dl className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-3">{[...Map.groupBy(chosen, (e) => e.question.part)].map(([part, some]) => <div key={part}><dt className="text-sm text-muted-foreground">{partName(part)}</dt><dd className="font-semibold tabular-nums">{some.filter(right).length}/{some.length}</dd></div>)}</dl>
+        </Card>
       )}
-    </WithTest>
+      {written.length > 0 && <Section title="Speaking và Writing" entries={written} />}
+      {wrong.length > 0 && <Section title={`Câu sai (${wrong.length})`} entries={wrong} />}
+      {correct.length > 0 && <Section title={`Câu đúng (${correct.length})`} entries={correct} />}
+    </Page>
   );
 }
+const Page = ({ children }: { children: ReactNode }) => <main className="mx-auto w-full max-w-3xl space-y-4 p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-16">{children}</main>;
+const right = ({ event }: Entry) => event.type === 'answer' && event.correct;
 
-function Item({ answer, test }: { answer: AnswerEvent; test: Test }) {
-  const [opened, setOpened] = useState(false), [group, question] = findQuestion(test, numberOf(answer)); // solutions are drawn on first open
-  const note = answer.correct ? '' : answer.choice == null ? 'bỏ trống' : `${LETTERS[answer.choice]}, đúng ${LETTERS[question.answer]}`;
+function Section({ title, entries }: { title: string; entries: Entry[] }) {
+  return <Card><CardTitle>{title}</CardTitle><div className="divide-y">{entries.map((e) => <Item key={e.event.id} entry={e} />)}</div></Card>;
+}
+
+function status({ event, grade }: Entry): [icon: ReactNode, text: string, color: string] {
+  const good = <Check className="size-4" />, bad = <X className="size-4" />;
+  if (event.type === 'answer') return event.correct ? [good, LETTERS[event.choice!], 'text-good'] : [bad, event.choice === null ? 'Bỏ trống' : `Bạn chọn ${LETTERS[event.choice]}`, 'text-bad'];
+  if (isEmpty(event)) return [bad, 'Bỏ trống', 'text-bad'];
+  return grade ? [grade.passed ? good : bad, `${grade.score}/${grade.max}, ${grade.passed ? 'đạt' : 'chưa đạt'}`, grade.passed ? 'text-good' : 'text-bad'] : [<Clock key="c" className="size-4" />, 'Chờ chấm', 'text-muted-foreground'];
+}
+const label = (part: PartId) => (isSw(part) ? (isSpeaking(part) ? 'Speaking' : 'Writing') : partName(part));
+
+function Item({ entry }: { entry: Entry }) {
+  const { event, question, screen } = entry, [open, setOpen] = useState(false), [icon, text, color] = status(entry); // the content is drawn when opened
+  const answer = question.answer !== undefined && !right(entry) ? `Đáp án ${LETTERS[question.answer]}` : '';
   return (
-    <details className="item" data-item={question.n} onToggle={(e) => { e.stopPropagation(); if (e.currentTarget.open) setOpened(true); }}>
-      <summary><b className="num">{question.n}</b><span className="clip en" lang="en">{question.text || question.options[question.answer][0]}</span><span className="dim small">{note}</span></summary>
-      <div>{opened && <><QuestionTools question={question} /><Recap steps={answer.steps} /><Solution group={group} question={question} choice={answer.choice} /></>}</div>
+    <details data-item={question.id} onToggle={(e) => { if (e.target === e.currentTarget) setOpen(e.currentTarget.open); }}>
+      <summary className="flex min-h-13 list-none flex-wrap items-center gap-x-3 gap-y-0 py-2 [&::-webkit-details-marker]:hidden">
+        <Number>{question.n}</Number><span className="text-muted-foreground">{label(question.part)}</span>
+        <span className={cn('ml-auto flex items-center gap-1.5', color)}>{icon}{text}</span>{answer && <span className="font-medium text-good">{answer}</span>}
+      </summary>
+      {open && (
+        <div className="space-y-4 pt-1 pb-5">
+          {screen.audio && <audio controls preload="none" src={screen.audio} className="w-full" />}
+          {/* eslint-disable-next-line @next/next/no-img-element -- pictures come from the question bank, with unknown sizes */}
+          {screen.image && <img src={screen.image} alt="Hình của câu hỏi" className="max-h-96 max-w-full rounded-md bg-white" />}
+          {screen.passage && <Passage text={screen.passage} header={!isSw(screen.part)} className="rounded-md bg-muted p-4" />}
+          {question.text && <p className="font-semibold"><English>{question.text}</English></p>}
+          {event.type === 'answer' ? <><Choices question={question} choice={event.choice} /><details data-explain><summary className="flex min-h-11 items-center font-medium text-link">Xem giải thích</summary><Explanation id={question.id} sources={entry.sources} /></details></> : <Reply event={event} grade={entry.grade} />}
+        </div>
+      )}
     </details>
   );
 }
-
-function WeakKinds({ answers }: { answers: AnswerEvent[] }) {
-  const name = (e: AnswerEvent) => e.kind.replace(/\s*\(.*/, ''), total = new Map(countBy(answers.map(name)));
+function Choices({ question, choice }: { question: ExamQuestion; choice: number | null }) {
   return (
-    <div className="stats num">
-      <b>Dạng hay sai</b><span />
-      {countBy(answers.filter((e) => !e.correct).map(name)).slice(0, 5).map(([kind, n]) => <Row key={kind} label={kind}>{n}/{total.get(kind)} sai</Row>)}
-    </div>
+    <ul className="space-y-2">
+      {question.options.map((text, i) => (
+        <li key={i} className={cn('flex items-center justify-between gap-3 rounded-md border px-4 py-2.5', i === question.answer ? 'border-good bg-good-soft' : i === choice && 'border-bad bg-bad-soft')}>
+          <span>{LETTERS[i]}{text && <>. <English>{text}</English></>}</span>
+          {i === question.answer ? <Check aria-label="Đáp án đúng" className="size-4 shrink-0 text-good" /> : i === choice && <X aria-label="Bạn chọn" className="size-4 shrink-0 text-bad" />}
+        </li>
+      ))}
+    </ul>
   );
 }
-
-function StepStats({ answers }: { answers: AnswerEvent[] }) {
-  const logs = answers.flatMap((e) => e.steps ?? []);
-  if (!logs.length) return null;
-  const ratio = (step: 'kind' | 'color' | 'clue') => { const list = logs.flatMap((s) => s[step] ?? []); return list.length ? `${list.filter((s) => s.correct).length}/${list.length} đúng` : ''; };
-  const rows = [
-    ['Đoán dạng câu', ratio('kind')], ['Tô từ loại', ratio('color')], ['Tìm dấu hiệu', ratio('clue')],
-    ['Loại nhầm đáp án đúng', `${logs.filter((s) => s.eliminate.wrong).length} câu`], ['Phải xem nghĩa', `${logs.filter((s) => s.meaning).length} câu`],
-  ].filter(([, value]) => value);
-  const causes = countBy(answers.filter((e) => e.steps).flatMap((e) => causeOfMiss(e) ?? []));
+function Reply({ event, grade }: { event: ResponseEvent; grade?: GradeEvent }) {
+  const recording = useRecording(event.recording);
   return (
-    <div className="stats num">
-      <b>Từng bước của bạn</b><span />
-      {rows.map(([label, value]) => <Row key={label} label={label}>{value}</Row>)}
-      {causes.length > 0 && <><b style={{ marginTop: 8 }}>Vì sao sai</b><span /></>}
-      {causes.map(([cause, n]) => <Row key={cause} label={cause}>{n} câu</Row>)}
-    </div>
+    <>
+      {recording && <div><p className="font-medium">Bài nói của bạn</p><audio data-recording controls src={recording} className="mt-1 w-full" /></div>}
+      {event.text && <div><p className="font-medium">Bài viết của bạn</p><p lang="en" className="mt-1 rounded-md border p-3 whitespace-pre-line">{event.text}</p></div>}
+      {grade && <div data-grade><p className="font-medium">Nhận xét</p><p className="whitespace-pre-line">{grade.comment}</p></div>}
+      {grade?.sample && <div><p className="font-medium">Bài mẫu của Claude</p><p lang="en" className="mt-1 rounded-md bg-muted p-3 whitespace-pre-line">{grade.sample}</p></div>}
+    </>
   );
 }

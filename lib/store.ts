@@ -1,14 +1,15 @@
-// Local event log (IndexedDB) and synchronisation with the server. Browser only.
-import { readLegacyStore } from './legacy.ts';
+// Local event log and recordings (IndexedDB), one database per account, and synchronisation with the server. Browser only.
 import type { AppendResult, EventPage, LogEvent } from './types.ts';
 
 interface Entry { id: string; event: LogEvent; synced: 0 | 1 }
-export interface Snapshot { events: LogEvent[]; pending: number; online: boolean | null }
+interface Recording { id: string; type: string; data: ArrayBuffer }
+/** `pending`: events and recordings the server does not have yet. `signedOut`: the server wants a new login; nothing local is lost. */
+export interface Snapshot { events: LogEvent[]; pending: number; online: boolean | null; signedOut: boolean }
 
-const BATCH = 500, TIMEOUT = 15000;
-const EMPTY: Snapshot = { events: [], pending: 0, online: null };
+const BATCH = 500, TIMEOUT = 15000, UPLOAD_TIMEOUT = 120000, OLD_DATABASE = 'toeic-practice';
+const EMPTY: Snapshot = { events: [], pending: 0, online: null, signedOut: false };
 const entries = new Map<string, Entry>(), listeners = new Set<() => void>();
-let db: IDBDatabase, snapshot = EMPTY, online: boolean | null = null;
+let db: IDBDatabase, snapshot = EMPTY, online: boolean | null = null, signedOut = false, unsentRecordings = 0;
 let running: Promise<void> | null = null, timer: ReturnType<typeof setTimeout> | undefined;
 
 const request = <T>(r: IDBRequest<T>) => new Promise<T>((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
@@ -16,7 +17,7 @@ const committed = (tx: IDBTransaction) => new Promise<void>((resolve, reject) =>
 
 function publish() {
   const list = [...entries.values()];
-  snapshot = { events: list.map((r) => r.event), pending: list.filter((r) => !r.synced).length, online };
+  snapshot = { events: list.map((r) => r.event), pending: list.filter((r) => !r.synced).length + unsentRecordings, online, signedOut };
   listeners.forEach((notify) => notify());
 }
 export const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
@@ -24,24 +25,69 @@ export const getSnapshot = () => snapshot;
 export const getServerSnapshot = () => EMPTY;
 export const allEvents = () => [...entries.values()].map((r) => r.event);
 
+const databaseOf = (user: string) => `toeic-${user}`;
 let opening: Promise<void> | undefined;
-export const openStore = () => (opening ??= load());
+/** `importOld`: also take over what the version without accounts had not sent yet. */
+export const openStore = (user: string, importOld: boolean) => (opening ??= load(user, importOld));
 
-async function load() {
-  const open = indexedDB.open('toeic-practice', 1);
+async function load(user: string, importOld: boolean) {
+  const open = indexedDB.open(databaseOf(user), 1);
   open.onupgradeneeded = () => {
     open.result.createObjectStore('events', { keyPath: 'id' });
     open.result.createObjectStore('meta');
+    open.result.createObjectStore('recordings', { keyPath: 'id' });
   };
   db = await request(open);
   for (const r of await request<Entry[]>(db.transaction('events').objectStore('events').getAll())) entries.set(r.id, r);
-  if (!(await getMeta<boolean>('imported'))) {
-    const old = await readLegacyStore();
-    await write(old.filter((e) => !entries.has(e.id)).map((event) => ({ id: event.id, event, synced: 0 })));
+  unsentRecordings = await request(db.transaction('recordings').objectStore('recordings').count());
+  if (importOld && !(await getMeta<boolean>('imported'))) {
+    await write((await unsentOldEvents()).filter((e) => !entries.has(e.id)).map((event) => ({ id: event.id, event, synced: 0 })));
     await setMeta({ imported: true });
   }
   publish();
   void navigator.storage?.persist?.();
+}
+async function unsentOldEvents(): Promise<LogEvent[]> {
+  if (!(await indexedDB.databases()).some((d) => d.name === OLD_DATABASE)) return [];
+  const old = await request(indexedDB.open(OLD_DATABASE)), rows = await request<Entry[]>(old.transaction('events').objectStore('events').getAll());
+  old.close();
+  return rows.filter((r) => !r.synced).map((r) => r.event);
+}
+/** Removes this account's data from the device. Only call it when nothing is pending. */
+export async function eraseStore(user: string) {
+  clearTimeout(timer);
+  db.close();
+  for (const name of [databaseOf(user), OLD_DATABASE]) await request(indexedDB.deleteDatabase(name));
+  for (const key of await caches.keys()) if (key.startsWith('tests-')) await caches.delete(key);
+}
+
+export async function saveRecording(id: string, sound: Blob) {
+  const recording: Recording = { id, type: sound.type.split(';')[0], data: await sound.arrayBuffer() }, tx = db.transaction('recordings', 'readwrite');
+  tx.objectStore('recordings').put(recording);
+  await committed(tx);
+  unsentRecordings++;
+  publish();
+  scheduleSync();
+}
+/** Where to play a recording from: this device while it is unsent, then the server. */
+export async function recordingUrl(id: string) {
+  const local = await request<Recording | undefined>(db.transaction('recordings').objectStore('recordings').get(id));
+  return local ? URL.createObjectURL(new Blob([local.data], { type: local.type })) : `/api/recordings/${id}`;
+}
+/** One failed upload does not hold back the others. */
+async function sendRecordings() {
+  let failure: unknown;
+  for (const id of await request(db.transaction('recordings').objectStore('recordings').getAllKeys())) {
+    const { type, data } = await request<Recording>(db.transaction('recordings').objectStore('recordings').get(id));
+    try {
+      await call(`/api/recordings/${id}`, { method: 'PUT', headers: { 'content-type': type }, body: data }, UPLOAD_TIMEOUT);
+      const tx = db.transaction('recordings', 'readwrite');
+      tx.objectStore('recordings').delete(id);
+      await committed(tx);
+      unsentRecordings--;
+    } catch (error) { failure = error; }
+  }
+  if (failure) throw failure;
 }
 
 async function write(list: Entry[]) {
@@ -72,8 +118,9 @@ export function sync() {
     .finally(() => { running = null; publish(); }));
 }
 
-async function call<T>(url: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(url, { ...options, signal: AbortSignal.timeout(TIMEOUT) });
+async function call<T>(url: string, options?: RequestInit, timeout = TIMEOUT): Promise<T> {
+  const res = await fetch(url, { ...options, signal: AbortSignal.timeout(timeout) });
+  signedOut = res.status === 401;
   if (!res.ok) throw new Error(String(res.status));
   return res.json();
 }
@@ -109,4 +156,5 @@ async function run() {
     await write(batch.filter((r) => entries.get(r.id) === r).map((r) => ({ ...r, synced: 1 })));
   }
   await pull();
+  await sendRecordings();
 }

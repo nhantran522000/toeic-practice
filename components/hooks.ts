@@ -1,31 +1,18 @@
-import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
-import { createStopwatch } from '../lib/client.ts';
-import { getServerSnapshot, getSnapshot, subscribe } from '../lib/store.ts';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { loadBank } from '../lib/client.ts';
+import { getServerSnapshot, getSnapshot, recordingUrl, subscribe } from '../lib/store.ts';
 
 export const useStore = () => useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+export const useBank = () => useQuery({ queryKey: ['bank'], queryFn: loadBank, staleTime: Infinity });
 
-/** Keyboard shortcuts for the current screen. Letters arrive in lower case. */
-export function useKeys(handler: (key: string) => void) {
-  const onKey = useEffectEvent((e: KeyboardEvent) => {
-    if (document.querySelector('dialog[open]')) return; // the drawer is in front
-    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
-    if (e.key === 'Enter' && document.activeElement?.closest('button, summary')) return; // the browser already clicks it
-    handler(e.key.length === 1 ? e.key.toLowerCase() : e.key);
-  });
-  useEffect(() => {
-    const listener = (e: KeyboardEvent) => onKey(e);
-    addEventListener('keydown', listener);
-    return () => removeEventListener('keydown', listener);
-  }, []);
+/** The current time in whole minutes, for texts that depend on the day. */
+export function useNow() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(timer); }, []);
+  return now;
 }
-
-/** Scroll to the top on mount and whenever `key` changes. */
-export function useScrollTop(key?: unknown) {
-  useEffect(() => { scrollTo(0, 0); }, [key]); // braces matter: newer browsers return a promise here
-}
-
-export function useStopwatch() {
-  const [timer] = useState(createStopwatch);
-  useEffect(() => timer.run(), [timer]);
-  return timer;
+export function useRecording(id?: string) {
+  const { data } = useQuery({ queryKey: ['recording', id], queryFn: () => recordingUrl(id!), enabled: Boolean(id), staleTime: Infinity });
+  return data;
 }

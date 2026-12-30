@@ -1,16 +1,9 @@
-// Browser-side settings, formatting and test loading.
-import { extraTest } from './extra-questions.ts';
-import { splitId } from './rules.ts';
-import { allEvents } from './store.ts';
-import { pickVoice } from './voice.ts';
-import type { Dictionary } from './words.ts';
-import type { AnswerEvent, Color, Group, ListenTest, Part, Question, Style, Test, TestEntry } from './types.ts';
+// Browser-side helpers: this device, formatting, and loading the question bank.
+import { dayOf } from './progress.ts';
+import { buildScreens, splitId, type Sources } from './screens.ts';
+import type { ListenTest, PartId, Screen, SwTest, Test, TestEntry } from './types.ts';
 
-export const PARTS: Part[] = [5, 6, 7];
-export const PART_NAMES: Record<Part | 'all', string> = { 5: 'Part 5', 6: 'Part 6', 7: 'Part 7', all: 'Cả đề' };
-export const COLOR_NAMES: Record<Color, string> = { y: 'Danh từ', b: 'Động từ', g: 'Tính từ', p: 'Trạng từ' };
 export const LETTERS = 'ABCD';
-
 export function device(): string {
   if (!localStorage.device) {
     const { userAgent } = navigator, name = /iPhone|iPad/.test(userAgent) ? 'iPhone' : /Mac/.test(userAgent) ? 'Mac' : 'other';
@@ -18,103 +11,43 @@ export function device(): string {
   }
   return localStorage.device;
 }
-export const settings = {
-  get mode(): Style | 'exam' { return localStorage.mode ?? 'steps'; },
-  saveMode(mode: Style | 'exam') { localStorage.mode = mode; },
-  get coloring() { return localStorage.coloring !== '0'; },
-  set coloring(on: boolean) { localStorage.coloring = on ? '1' : '0'; },
-};
-
-export const shortDate = (day: string) => `${day.slice(8)}/${day.slice(5, 7)}`;
 export function clock(seconds: number) {
-  const s = Math.round(seconds), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, pad = (n: number) => String(n).padStart(2, '0');
-  return `${h ? `${h}:${pad(m)}` : m}:${pad(s % 60)}`;
+  const s = Math.abs(Math.round(seconds)), h = Math.floor(s / 3600), pad = (n: number) => String(n).padStart(2, '0');
+  return `${seconds <= -1 ? '-' : ''}${h ? `${h}:` : ''}${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
 }
-export const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
-export const numberOf = (event: AnswerEvent) => splitId(event.question)[1];
+export const shortDate = (time: number) => { const [, month, day] = dayOf(time).split('-'); return `${day}/${month}`; };
 
-const tests = new Map<string, Promise<Test>>([[extraTest.id, Promise.resolve(extraTest)]]);
-export function loadTest(id: string): Promise<Test> {
-  let test = tests.get(id);
-  if (!test) {
-    test = fetch(`/tests/${id}.json`).then((res) => {
-      if (!res.ok) throw new Error(`test ${id}: ${res.status}`);
-      return res.json();
-    });
-    test.catch(() => tests.delete(id)); // try again next time
-    tests.set(id, test);
-  }
+/** The lists of every test. Listening, and Speaking and Writing, are optional parts of a question bank. */
+export interface Bank { index: TestEntry[]; listening: ListenTest[]; sw: SwTest[] }
+async function json<T>(name: string, missing?: T): Promise<T> {
+  const res = await fetch(`/tests/${name}.json`);
+  if (res.status === 404 && missing !== undefined) return missing;
+  if (!res.ok) throw new Error(`${name}: ${res.status}`);
+  return res.json();
+}
+export const loadBank = async (): Promise<Bank> => {
+  const [index, listening, sw] = await Promise.all([json<TestEntry[]>('index'), json<ListenTest[]>('listening', []), json<SwTest[]>('sw', [])]);
+  return { index, listening, sw };
+};
+/** Files to keep for use without a connection. */
+export const bankFiles = (bank: Bank) => ['index', 'listening', 'sw', ...bank.index.map((t) => t.id)];
+
+const tests = new Map<string, Promise<Test>>();
+function loadReading(id: string) {
+  const test = tests.get(id) ?? json<Test>(id);
+  test.catch(() => tests.delete(id)); // try again next time
+  tests.set(id, test);
   return test;
 }
-/** Listening is optional: a question bank without it has no listening section. */
-export const loadListening = (): Promise<ListenTest[]> => fetch('/tests/listening.json').then((res) => (res.ok ? res.json() : []), () => []);
-let words: Promise<Dictionary> | undefined;
-/** The dictionary is optional: without one, every lookup simply finds nothing. */
-export function loadWords(): Promise<Dictionary> {
-  return (words ??= fetch('/tests/words.json').then((res) => (res.ok ? res.json() : {}), () => { words = undefined; return {}; }));
+export async function loadSources(bank: Bank, id: string): Promise<Sources> {
+  const has = <T extends { id: string }>(list: T[]) => list.find((t) => t.id === id);
+  return { listening: has(bank.listening), sw: has(bank.sw), ...(has(bank.index) && { reading: await loadReading(id) }) };
 }
-const voice = () => ('speechSynthesis' in window ? pickVoice(speechSynthesis.getVoices()) : undefined);
-if (typeof window !== 'undefined') voice(); // the first call only starts loading the list
-/** Also true while the list is still loading, so the buttons don't appear late. */
-export const canSpeak = () => 'speechSynthesis' in window && (speechSynthesis.getVoices().length === 0 || voice() !== undefined);
-export function speak(text: string) {
-  const natural = voice();
-  if (!natural) return;
-  const speech = new SpeechSynthesisUtterance(text);
-  speech.voice = natural;
-  speech.lang = natural.lang;
-  speech.rate = 0.9;
-  speechSynthesis.cancel();
-  speechSynthesis.speak(speech);
-}
-/**
- * Every test that can be loaded now, least suitable for extra practice first: tests in the format
- * used before 2016 (40 questions in Part 5), then the extra questions, then the current tests.
- */
-export async function loadAllTests(index: TestEntry[]): Promise<Test[]> {
-  const old = index.filter((t) => t.counts[5] === 40), current = index.filter((t) => t.counts[5] !== 40);
-  const results = await Promise.allSettled([...old.map((t) => t.id), extraTest.id, ...current.map((t) => t.id)].map(loadTest));
-  return results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
-}
-export function findQuestion(test: Test, number: number): [Group, Question] {
-  for (const group of test.groups) {
-    const question = group.questions.find((q) => q.n === number);
-    if (question) return [group, question];
-  }
-  throw new Error(`${test.id} has no question ${number}`);
-}
+export const loadScreens = async (bank: Bank, id: string, parts: PartId[]): Promise<Screen[]> => buildScreens(await loadSources(bank, id), parts);
+export const titleOf = (bank: Bank, id: string) => [...bank.index, ...bank.listening, ...bank.sw].find((t) => t.id === id)?.title ?? id;
 
-/** Part 5 questions already answered: missed ones first, then the newest. */
-export async function answeredQuestions(): Promise<Question[]> {
-  const latest = new Map<string, AnswerEvent>();
-  for (const e of allEvents()) if (e.type === 'answer' && e.part === 5 && e.t >= (latest.get(e.question)?.t ?? 0)) latest.set(e.question, e);
-  const missed = new Set(allEvents().flatMap((e) => (e.type === 'answer' && !e.correct ? e.question : [])));
-  const list = [...latest.values()].sort((a, b) => Number(missed.has(b.question)) - Number(missed.has(a.question)) || b.t - a.t);
-  const questions = await Promise.all(list.map(async (e) => { const [test, n] = splitId(e.question); return loadTest(test).then((t) => findQuestion(t, n)[1], () => []); }));
-  return questions.flat();
-}
-
-/** Counts seconds while the page is visible. */
-export function createStopwatch() {
-  let start = Date.now(), hiddenAt = 0, total = 0;
-  const onVisibility = () => {
-    if (document.hidden) hiddenAt = Date.now();
-    else if (hiddenAt) { start += Date.now() - hiddenAt; hiddenAt = 0; }
-  };
-  return {
-    run() {
-      start = Date.now();
-      document.addEventListener('visibilitychange', onVisibility);
-      return () => document.removeEventListener('visibilitychange', onVisibility);
-    },
-    /** Seconds since the last lap or reset, added to the total. */
-    lap() {
-      const seconds = Math.round((Date.now() - start) / 100) / 10;
-      start = Date.now();
-      total += seconds;
-      return seconds;
-    },
-    reset() { start = Date.now(); },
-    total: () => Math.round(total * 10) / 10,
-  };
+/** The sources of every test the questions come from, by test. Questions of removed tests are left out. */
+export async function sourcesOf(bank: Bank, questions: string[]): Promise<Map<string, Sources>> {
+  const ids = [...new Set(questions.map((q) => splitId(q)[0]))];
+  return new Map(await Promise.all(ids.map(async (id): Promise<[string, Sources]> => [id, await loadSources(bank, id)])));
 }

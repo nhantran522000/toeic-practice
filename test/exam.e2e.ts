@@ -1,212 +1,194 @@
-// Mock exam, offline use, spaced review and sync between two devices.
+// A test from start to finish: settings, pausing, submitting, practice, listening, offline use and accounts.
 import assert from 'node:assert/strict';
-import type { Question } from '../lib/types.ts';
-import { extraTest } from '../lib/extra-questions.ts';
-import { DESKTOP, PHONE, done, firstTest, fits, groups, setUp, shot, startPart, until } from './browser.ts';
+import { partsOf } from '../lib/parts.ts';
+import type { AnswerEvent, Question } from '../lib/types.ts';
+import { DESKTOP, OWNER, PHONE, done, firstTest, fits, focusOn, groups, newTest, setUp, shot, signIn, until } from './browser.ts';
 
-const questions = groups.filter((g) => g.part === 5).map((g) => g.questions[0]), count = questions.length;
-const [wrong, blank] = questions.slice(-2), DAY = 864e5, other = (q: Question) => (q.answer + 1) % 4;
-const app = await setUp();
+const questions = groups.filter((g) => g.part === 5).map((g) => g.questions[0]), count = questions.length, LR = partsOf('LR');
+const [wrong, blank] = questions.slice(-2), other = (q: Question) => (q.answer + 1) % 4, id = (q: { n: number }) => `${firstTest.id}-${q.n}`;
+const app = await setUp(), { context, page } = await app.open(PHONE);
 
-const { context: phoneContext, page: phone } = await app.open(PHONE);
-await phone.goto(app.url);
-await phone.waitForSelector('html[data-offline-ready]', { state: 'attached', timeout: 15000 });
-await fits(phone, 'home');
-await shot(phone, 'home');
+await page.goto(app.url);
+await page.waitForSelector('[name=email]');
+assert.equal(await page.locator('[data-page]').count(), 0);
+await fits(page, 'login');
+await signIn(page, app.url);
+await page.waitForSelector('html[data-offline-ready]', { state: 'attached', timeout: 15000 });
+assert.equal(await page.locator('main button').count(), 0, 'the empty dashboard has no buttons');
+await focusOn(page, [5], LR);
+await until(async () => (await app.events()).some((e) => e.type === 'settings' && e.LR.join() === '5'), 'settings sync');
+await fits(page, 'settings');
+await shot(page, 'settings');
+done('signs in, and settings are saved');
 
-await phoneContext.setOffline(true);
-await phone.reload();
-await startPart(phone, 5, 'exam');
-await phone.click(`[data-option="${questions[0].answer}"]`);
-await phone.click('[data-next]');
-assert.equal(await phone.locator('.right, .wrong').count(), 0);
-await fits(phone, 'exam');
-const second = questions[1].n, first5 = questions[0].n;
-assert.equal(await phone.getAttribute('.level', 'data-level'), String(questions[1].difficulty));
-await phone.click(`[data-flag="${second}"]`);
-await phone.click('[data-map]');
-await fits(phone, 'question drawer');
-await shot(phone, 'drawer');
-assert.equal(await phone.locator('.drawer [data-jump]').count(), count);
-assert.equal(await phone.locator('.drawer .done').count(), 1);
-assert.equal(await phone.locator(`.drawer [data-jump="${second}"] .flag`).count(), 1);
-await phone.click(`[data-jump="${first5}"]`);
-assert.equal(await phone.locator('.drawer').count(), 0);
-await phone.waitForSelector(`[data-question="${first5}"] .picked`);
-await phone.click('[data-next]');
-await phone.waitForTimeout(300); // let the draft reach IndexedDB before closing
-await phone.reload();
-await phone.click('[data-draft]');
-await phone.waitForSelector('.topbar');
-assert.match(await phone.textContent('.topbar') ?? '', new RegExp(`Câu ${questions[1].n} chọn 1/${count}`));
-assert.equal(await phone.getAttribute(`[data-flag="${second}"]`, 'aria-pressed'), 'true');
-done('works offline, resumes after a restart, and keeps flags; the drawer jumps to a question');
+await context.setOffline(true);
+await page.reload();
+await newTest(page, 'LR');
+await page.waitForSelector('[data-clock]');
+await page.click(`[data-option="${questions[0].answer}"]`);
+await page.click('[data-next]');
+await page.click(`[data-flag="${id(questions[1])}"]`);
+await page.click('[data-map]');
+await page.waitForSelector('[role=dialog] [data-jump]');
+assert.deepEqual([await page.locator('[role=dialog] [data-jump]').count(), await page.locator('[role=dialog] [data-done]').count()], [count, 1]);
+await shot(page, 'map');
+await page.click(`[role=dialog] [data-jump="${id(questions[0])}"]`);
+await page.waitForSelector(`[data-question="${id(questions[0])}"] [data-option="${questions[0].answer}"]:checked`);
+assert.equal(await page.locator('.text-good, .bg-good-soft, .bg-bad-soft').count(), 0, 'nothing tells right from wrong');
+await page.click('[data-next]');
+await page.waitForTimeout(800); // autosave
+await page.reload();
+await page.click('[data-page=practice]');
+assert.match(await page.textContent('[data-choice=continue]') ?? '', new RegExp(firstTest.title));
+await page.click('[data-choice=continue]');
+assert.equal(await page.isDisabled('[data-choice=SW]'), true);
+await page.click('[data-choice=LR]');
+await page.waitForSelector(`[data-question="${id(questions[1])}"] [aria-pressed=true]`);
+await page.click('[data-leave]');
+await focusOn(page, [6], LR); // the paused test keeps its own part
+await page.click('[data-page=practice]');
+await page.click('[data-choice=continue]');
+await page.click('[data-choice=LR]');
+await page.waitForSelector(`[data-question="${id(questions[1])}"]`);
+done('works offline, continues after a restart, and keeps the part it started with');
 
 for (const q of questions.slice(1)) {
-  if (q !== blank) await phone.click(`[data-option="${q === wrong ? other(q) : q.answer}"]`);
-  await phone.click('[data-next]');
+  if (q !== blank) await page.click(`[data-option="${q === wrong ? other(q) : q.answer}"]`);
+  if (q !== questions.at(-1)) await page.click('[data-next]');
 }
-assert.match(await phone.textContent('.page') ?? '', /Còn 1 câu/);
-assert.match(await phone.textContent('.page') ?? '', /làm sau 1 câu/);
-await fits(phone, 'overview');
-await phone.click('[data-submit]');
-await phone.waitForSelector('.score');
-assert.equal(await phone.textContent('.score'), `${count - 2}/${count}`);
-await phone.click(`[data-item="${wrong.n}"] summary`);
-await phone.waitForSelector(`[data-item="${wrong.n}"] .solution`);
-await fits(phone, 'results');
-await shot(phone, 'results');
-assert.equal((await app.events()).length, 0);
-await phoneContext.setOffline(false);
+await page.click('[data-submit]');
+assert.match(await page.textContent('[data-blanks]') ?? '', /Còn 1 câu/);
+await page.click('[data-confirm]');
+await page.waitForSelector('[data-score]');
+assert.equal(await page.textContent('[data-score]'), `${count - 2}/${count}`);
+assert.equal(await page.locator('[data-estimate]').count(), 0);
+await page.click(`[data-item="${id(wrong)}"] > summary`);
+assert.equal(await page.isVisible('[data-explain] ol'), false);
+await page.click('[data-explain] > summary');
+assert.equal(await page.isVisible('[data-explain] ol'), true);
+await fits(page, 'results');
+await shot(page, 'results');
+assert.equal((await app.events()).filter((e) => e.type === 'answer').length, 0);
+await context.setOffline(false);
 await until(async () => (await app.events()).filter((e) => e.type === 'answer').length === count, 'sync');
-done('grades offline, counts blanks as wrong, and syncs once online');
+done('grades offline, shows answers only after submitting, and syncs once online');
 
-const retry = async (option: number) => {
-  await phone.click('[data-kind]');
-  await phone.click('[data-next]');
-  if (await phone.locator('.pens').count()) await phone.click('[data-skip]');
-  await phone.click('[data-next]');
-  await phone.click('[data-next]');
-  await phone.click(`[data-option="${option}"]`);
-  await phone.waitForSelector('.recap');
-  await phone.click('[data-next]');
-};
-await phone.click('[data-retry]');
-await retry(wrong.answer);
-await retry(other(blank));
-await retry(blank.answer);
-await phone.waitForSelector('h1');
-assert.match(await phone.textContent('h1') ?? '', /Xong 2 câu/);
-done('a missed retry comes back at the end of the session');
-
-const { context: macContext, page: mac } = await app.open(DESKTOP);
-await macContext.clock.install({ time: Date.now() + DAY });
-await mac.goto(app.url);
-await mac.waitForSelector('[data-practise]', { state: 'attached' });
-assert.equal(await mac.textContent('[data-practise] .count'), '4'); // two missed kinds, two fresh questions each
-assert.match(await mac.textContent('.scores') ?? '', new RegExp(`${count - 2}/${count}`));
-await shot(mac, 'desktop');
-const bank = [...groups, ...extraTest.groups].flatMap((g) => g.questions);
-const openMore = () => mac.click('.more > summary');
-const practise = async (answerRight = true) => {
-  const asked: number[] = [];
-  await openMore();
-  await mac.click('[data-practise]');
-  for (;;) {
-    await mac.waitForSelector('[data-question], .page');
-    if (!(await mac.locator('[data-question]').count())) break;
-    const n = Number(await mac.getAttribute('[data-question]', 'data-question')), q = bank.find((x) => x.n === n)!;
-    asked.push(n);
-    await mac.click(`[data-option="${answerRight ? q.answer : other(q)}"]`);
-    await mac.waitForSelector('.notice');
-    if (asked.length === 1) await shot(mac, 'similar');
-    await mac.click('[data-next]');
-    if (!answerRight) break;
-  }
-  await mac.click(answerRight ? '.btn' : '[data-leave]');
-  return asked;
-};
-for (const wait of [0, 3, 7]) {
-  if (wait) { await macContext.clock.fastForward(wait * DAY); await mac.reload(); await mac.waitForSelector('[data-find]', { state: 'attached' }); }
-  // The sample has a single question of one kind, so its rounds take two sessions.
-  while (await mac.locator('[data-practise]').count()) assert.ok((await practise()).length);
+await page.click('[data-home]');
+await page.waitForSelector('[data-choice=practise]:disabled'); // the misses are in Part 5, the focus is on Part 6
+await focusOn(page, [5], LR);
+await page.click('[data-page=practice]');
+assert.match(await page.textContent('[data-choice=practise]') ?? '', /2 câu/);
+await page.click('[data-choice=practise]');
+for (const q of [wrong, blank]) {
+  await page.waitForSelector('[data-question]');
+  assert.equal(await page.locator('[data-clock]').count(), 0);
+  await page.click(`[data-jump="${id(q)}"]`).catch(() => {});
+  await page.click(`[data-question="${id(q)}"] [data-option="${q.answer}"]`);
+  if (q === wrong) await page.click('[data-next]');
 }
-await until(async () => (await app.events()).filter((e) => e.type === 'answer' && e.mode === 'similar').length >= 12, 'practice sync');
-const practised = (await app.events()).filter((e) => e.type === 'answer' && e.mode === 'similar');
-assert.ok(practised.some((e) => e.type === 'answer' && e.question.startsWith('extra-')), 'fresh questions are used');
-assert.ok(!(await mac.textContent('.page') ?? '').includes('dạng đang chờ'));
-done('a second device sees the same score, and three timely rounds of fresh questions master a kind');
+await page.click('[data-submit]');
+await page.click('[data-confirm]');
+await page.waitForSelector('[data-score]');
+assert.equal(await page.textContent('[data-score]'), '2/2');
+await page.click('[data-home]');
+assert.match(await page.textContent('[data-choice=practise]') ?? '', /Hôm nay hết câu cần luyện/);
+await page.click('[data-page=dashboard]');
+assert.match(await page.textContent('[data-mistakes]') ?? '', /Part 5.*2 câu/);
+await page.click('[data-result]');
+await page.waitForSelector('[data-score]');
+await page.click('[data-home]');
+await fits(page, 'dashboard');
+await shot(page, 'dashboard');
+done('missed questions can be practised once a day and stay on the list');
 
-await openMore();
-await mac.click('[data-find]');
-await mac.waitForSelector('.sentences .unit');
-await mac.click('.lookup');
-await mac.click('.sentences [data-unit="1"]');
-await mac.waitForSelector('.sheet');
-assert.equal(await mac.locator('.unit.clue').count(), 0); // the armed tap looks up a word instead of choosing the sentence
-await mac.click('[data-close]');
-const tapped = groups.find((g) => g.part === 7)!;
-for (const [i] of tapped.questions.entries()) {
-  await mac.click('.sentences [data-unit="1"]');
-  await mac.click('[data-next]');
-  await mac.waitForSelector('.solution');
-  if (!i) await shot(mac, 'find');
-  await mac.click('[data-next]');
-}
-assert.match(await mac.textContent('h1') ?? '', /Tìm đúng \d\/2 chỗ/);
-await mac.click('.btn');
-assert.match(await mac.textContent('[data-find]') ?? '', /đã làm 1 bài/);
-done('the evidence search grades tapped sentences and shows the solution');
-
-await openMore();
-await mac.click('[data-words]');
-for (let first = true; ; first = false) {
-  await mac.waitForSelector('[data-word], .page');
-  if (!(await mac.locator('[data-word]').count())) break;
-  assert.equal(await mac.locator('.meanings').count(), 0);
-  await mac.click('[data-show]');
-  await mac.waitForSelector('.meanings');
-  if (first) await shot(mac, 'warm-up');
-  await mac.click(first ? '[data-forgotten]' : '[data-known]');
-}
-assert.match(await mac.textContent('h1') ?? '', /Xong \d+ từ/);
-await mac.click('.btn');
-await until(async () => (await app.events()).some((e) => e.type === 'lookup'), 'lookup sync');
-await until(async () => { const cards = (await app.events()).filter((e) => e.type === 'word'); return cards.length > 1 && cards.filter((e) => e.type === 'word' && !e.known).length === 1; }, 'warm-up sync');
-done('a word can be looked up, and the warm-up repeats forgotten words');
-
-await mac.click('[data-game="match"]');
-await mac.waitForSelector('.pairs');
-const words: string[] = await mac.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-side="word"]')].map((b) => b.dataset.pair!));
-await mac.click(`[data-side="word"][data-pair="${words[0]}"]`);
-await mac.click(`[data-side="meaning"][data-pair="${words[1]}"]`);
-assert.match(await mac.textContent('.game-hint') ?? '', /Chưa khớp/);
-for (const w of words) { await mac.click(`[data-side="meaning"][data-pair="${w}"]`); await mac.click(`[data-side="word"][data-pair="${w}"]`); }
+const { page: mac } = await app.open(DESKTOP);
+await signIn(mac, app.url);
+await focusOn(mac, [1, 2, 3, 6, 7], LR);
+await newTest(mac, 'LR');
+await mac.click('[data-try-sound]');
+await shot(mac, 'sound-check');
+await mac.click('[data-begin]');
+await mac.waitForSelector('[data-sound=playing]');
+await shot(mac, 'part-1');
+await mac.waitForSelector('[data-sound=done]');
+await mac.click('[data-option="1"]');
 await mac.click('[data-next]');
-await mac.waitForSelector('.finished');
-await shot(mac, 'game-finished');
-await mac.click('[data-rest]');
-await mac.click('[data-game="duel"]');
-let first = 0;
-for (let turn = 0; ; turn++) {
-  await mac.waitForSelector('[data-question], .finished');
-  if (await mac.locator('.finished').count()) break;
-  const n = Number(await mac.getAttribute('[data-question]', 'data-question')), q = bank.find((x) => x.n === n)!;
-  if (!turn) {
-    first = n;
-    assert.equal(await mac.locator('[data-option]').count(), 2);
-    await mac.click(`[data-option]:not([data-option="${q.answer}"])`);
-    assert.match(await mac.textContent('.game-hint') ?? '', /Gợi ý/);
-  } else if (turn === 5) assert.equal(n, first); // the missed one comes back once
-  await mac.click(`[data-option="${q.answer}"]`);
-  await mac.dblclick('[data-next]'); // a double tap must not skip a question or count the round twice
-  await mac.waitForSelector('.options .right', { state: 'detached' });
-}
-await mac.click('[data-rest]');
-await until(async () => (await app.events()).filter((e) => e.type === 'round').length === 2, 'game sync');
-assert.deepEqual((await app.events()).flatMap((e) => (e.type === 'play' ? e.firstTry : [])).filter((x) => !x).length, 2);
-done('both games give hints, repeat a missed question, and uncover pieces');
-
-await startPart(mac, 7, 'exam');
-const last7 = tapped.questions.at(-1)!.n;
-await mac.click('[data-map]');
-await shot(mac, 'drawer-desktop');
-await mac.click(`[data-jump="${last7}"]`);
-await mac.waitForSelector(`[data-question="${last7}"]`);
-await mac.click('[data-option="0"]');
+await mac.waitForSelector('[data-sound=playing]');
+assert.equal(await mac.textContent('[role=radiogroup]'), 'ABC'); // Part 2 shows no text
+await mac.click('[data-back]');
+await mac.waitForSelector('[data-sound=done]');
+await mac.click('[data-next]');
+await mac.waitForSelector('[data-sound=done]'); // left while playing: it counts as heard
+await mac.click('[data-next]');
+await mac.waitForSelector('[data-sound=playing]');
 await mac.click('[data-leave]');
-await until(async () => (await app.events()).some((e) => e.type === 'draft' && e.part === 7 && Object.keys(e.answers).length), 'draft sync');
-await phone.reload();
-await phone.locator('[data-draft]', { hasText: 'Part 7' }).click();
-await phone.waitForSelector('.passage');
-await fits(phone, 'Part 7');
-await phone.click('[data-leave]');
-done(`a draft started on one device continues on the other (${firstTest.id})`);
+await mac.click('[data-choice=continue]');
+await mac.click('[data-choice=LR]');
+await mac.click('[data-begin]');
+await mac.waitForSelector('[data-sound=playing]'); // paused while playing: it starts again
+const part7 = groups.find((g) => g.part === 7)!;
+await mac.click(`aside [data-jump="${id(part7.questions[0])}"]`);
+await shot(mac, 'part-7-desktop');
+await mac.click('[data-map]');
+assert.equal(await mac.isVisible('aside'), false);
+await mac.click('[data-map]');
+for (const width of [1366, 1024, 768, 390, 320]) {
+  await mac.setViewportSize({ width, height: width < 700 ? 700 : 800 });
+  if (width < 1024) { await mac.click('[data-tab=questions]'); assert.equal(await mac.isVisible('[data-option="0"]'), true); }
+  await fits(mac, `Part 7 at ${width}px`);
+  await shot(mac, `part-7-${width}`);
+}
+await mac.setViewportSize({ width: 1280, height: 800 });
+await mac.click(`aside [data-jump="${firstTest.id}-32"]`);
+await mac.click(`[data-question="${firstTest.id}-33"] [data-option="3"]`);
+await mac.click('[data-submit]');
+await mac.click('[data-confirm]');
+await mac.waitForSelector('[data-score]');
+await until(async () => (await app.events()).filter((e): e is AnswerEvent => e.type === 'answer' && e.part === 3 && e.correct).length === 1, 'listening sync');
+done('listening plays by itself, once, and starts again only after a pause; no overflow at five widths');
+
+await mac.click('[data-home]');
+await newTest(mac, 'LR');
+await mac.click('[data-begin]');
+await mac.click('[data-leave]');
+await mac.click('[data-choice=new]');
+await mac.click('[data-choice=LR]');
+await mac.waitForSelector('[data-confirm-new]');
+await mac.click('[data-discard]');
+await mac.click('[data-begin]');
+await mac.click('[data-leave]');
+done('a paused test is only given up after asking');
+
+const friend = { name: 'Friend', email: 'friend@example.com', password: 'another password' };
+await mac.click('[data-page=settings]');
+for (const [name, value] of Object.entries(friend)) await mac.fill(`[data-people] [name=${name}]`, value);
+await mac.click('[data-people] [type=submit]');
+await mac.waitForSelector('[data-people] [role=status].text-good');
+await fits(mac, 'people');
+await mac.click('[data-sign-out]');
+await mac.waitForSelector('[data-page]', { state: 'detached' });
+await mac.waitForSelector('[name=email]');
+assert.deepEqual(await mac.evaluate(async () => [(await indexedDB.databases()).length, (await caches.keys()).filter((k) => k.startsWith('tests-')).length]), [0, 0]);
+await signIn(mac, app.url, friend);
+await mac.waitForSelector('[data-mistakes]');
+assert.match(await mac.textContent('[data-mistakes]') ?? '', /Không còn câu sai/);
+await mac.click('[data-page=settings]');
+assert.equal(await mac.locator('[data-people]').count(), 0);
+await mac.click('[data-page=practice]');
+assert.equal(await mac.isDisabled('[data-choice=continue]'), true);
+done('the owner adds a friend; signing out clears the device, and the friend starts empty');
 
 const before = (await app.events()).length;
-await app.stop();
-await app.start('rebuilt');
-await phone.reload();
-await until(async () => (await app.events()).length >= before, 'full resend');
-done('a rebuilt server receives the whole log again');
+await app.post('auth/revoke-other-sessions', {});
+await page.click('[data-page=practice]');
+await newTest(page, 'LR');
+await page.click('[data-option="0"]');
+await page.waitForTimeout(2500); // the server refuses this sync
+await page.click('[data-leave]');
+await page.waitForSelector('[name=email]');
+await signIn(page, app.url, OWNER);
+await until(async () => (await app.events()).length > before, 'sync after signing in again');
+await page.click('[data-page=practice]');
+assert.equal(await page.isDisabled('[data-choice=continue]'), false);
+done('when the session ends during a test, the work waits for the next sign-in');
 await app.finish();

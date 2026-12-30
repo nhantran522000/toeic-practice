@@ -1,0 +1,31 @@
+[
+ {
+  "id": "sw-1",
+  "title": "Speaking & Writing 1",
+  "items": [
+   {
+    "part": "S1",
+    "n": 1,
+    "text": "Welcome to the garden center. Today we have roses, tulips, and young apple trees."
+   },
+   {
+    "part": "S5",
+    "n": 5,
+    "text": "How often do you read the news?",
+    "context": "Imagine that a magazine is asking people about their reading habits.",
+    "audio": "S5.wav"
+   },
+   {
+    "part": "W1",
+    "n": 1,
+    "text": "house / next to",
+    "image": "W1.png"
+   },
+   {
+    "part": "W8",
+    "n": 8,
+    "text": "Do you prefer to work in the morning or in the evening? Give reasons and examples."
+   }
+  ]
+ }
+]
