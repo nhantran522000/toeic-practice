@@ -1,4 +1,4 @@
-# TOEIC Reading Practice
+# TOEIC Practice
 
 An installable web app for practising TOEIC Reading (Parts 5, 6 and 7) until every question you have missed is mastered. The interface is in Vietnamese.
 
