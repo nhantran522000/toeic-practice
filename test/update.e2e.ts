@@ -27,7 +27,7 @@ const running = (version: number) => until(async () => {
 }, `version ${version}`);
 const ready = () => page.waitForSelector('html[data-offline-ready]', { state: 'attached' });
 
-await signIn(page, app.url);
+await signIn(page, app);
 await ready();
 await release(1);
 await running(1);

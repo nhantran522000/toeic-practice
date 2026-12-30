@@ -6,9 +6,9 @@ import test from 'node:test';
 import { GET as readEvents, POST as saveEvents } from '../app/api/events/route.ts';
 import { GET as readMedia } from '../app/media/[test]/[file]/route.ts';
 import { GET as readTest } from '../app/tests/[file]/route.ts';
-import { GET as readProviders } from '../app/api/providers/route.ts';
 import { GET as readRecording, PUT as saveRecording } from '../app/api/recordings/[id]/route.ts';
 import { accounts } from '../lib/auth.ts';
+import { createSession } from './session.ts';
 import { openEventLog } from '../lib/event-log.ts';
 import { serviceWorkerSource } from '../lib/service-worker.ts';
 
@@ -21,10 +21,6 @@ for (let i = 1; i <= 20; i++) fs.writeFileSync(file(`data/backups/log-2025-01-${
 Object.assign(process.env, { DATA_DIR: file('data'), TESTS_DIR: file('tests') });
 
 const URL_ = 'http://localhost', json = { 'content-type': 'application/json' };
-const signIn = async (email: string, password: string) => {
-  const res = await (await accounts()).auth.handler(new Request(`${URL_}/api/auth/sign-in/email`, { method: 'POST', headers: { ...json, origin: URL_ }, body: JSON.stringify({ email, password }) }));
-  return { status: res.status, cookie: res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ') };
-};
 const call = async (action: string, cookie: string, body: object) => (await accounts()).auth.handler(new Request(`${URL_}/api/auth/${action}`, { method: 'POST', headers: { ...json, origin: URL_, cookie }, body: JSON.stringify(body) }));
 let learner = '', friend = '';
 
@@ -35,16 +31,14 @@ test('without an account nothing can be read or written', async () => {
   const all = [readEvents(none), post([]), readTest(none, params({ file: 'index.json' })), readMedia(none, params({ test: 't', file: '1.mp3' })), readRecording(none, params({ id: 'recording-1' })), saveRecording(new Request(URL_, { method: 'PUT' }), params({ id: 'recording-1' }))];
   assert.deepEqual((await Promise.all(all)).map((r) => r.status), [401, 401, 401, 401, 401, 401]);
 });
-test('anyone can sign up, and starts empty', async () => {
-  const signUp = async (email: string, password: string) => (await call('sign-up/email', '', { name: 'X', email, password })).status;
-  assert.deepEqual([await signUp('a@example.com', 'short'), await signUp('a@example.com', 'long enough'), await signUp('b@example.com', 'long enough'), await signUp('a@example.com', 'another one')], [400, 200, 200, 422]);
-  assert.equal((await signIn('a@example.com', 'wrong password')).status, 401);
-  learner = (await signIn('a@example.com', 'long enough')).cookie;
-  friend = (await signIn('b@example.com', 'long enough')).cookie;
+test('there are no passwords, and new accounts start empty', async () => {
+  for (const action of ['sign-up/email', 'sign-in/email']) assert.equal((await call(action, '', { name: 'X', email: 'a@example.com', password: 'long enough' })).status, 400);
+  const signIn = (id: string) => { const { name, value } = createSession(file('data'), { id, name: id, email: `${id}@example.com` }, false); return `${name}=${value}`; };
+  learner = signIn('learner');
+  friend = signIn('friend');
   assert.deepEqual([(await read()).events, (await read(0, friend)).events], [[], []]);
 });
-test('Google is offered when the server has a client, and returns to this address', async () => {
-  assert.deepEqual(await (await readProviders()).json(), { google: true });
+test('signing in goes to Google and returns to this address', async () => {
   const { url } = await (await call('sign-in/social', '', { provider: 'google', callbackURL: '/' })).json(), to = new URL(url);
   assert.deepEqual([to.host, to.searchParams.get('client_id'), to.searchParams.get('redirect_uri')], ['accounts.google.com', 'client', `${URL_}/api/auth/callback/google`]);
   assert.doesNotMatch(url, /hidden/);
@@ -63,7 +57,7 @@ test('accounts never see each other', async () => {
   assert.equal((await recording('recording-3', learner, 'PUT', 'x'.repeat((20 << 20) + 1))).status, 413);
 
   // A device that holds one account's data, while the browser is signed in to another.
-  const id = (await (await accounts()).auth.api.getSession({ headers: new Headers({ cookie: friend }) }))!.user.id, as = async (cookie: string) => (await readEvents(new Request(`${URL_}/api/events`, { headers: { cookie, 'x-account': id } }))).status;
+  const as = async (cookie: string) => (await readEvents(new Request(`${URL_}/api/events`, { headers: { cookie, 'x-account': 'friend' } }))).status;
   assert.deepEqual([await as(friend), await as(learner)], [200, 401]);
 });
 test('browsers cannot write grades or feedback', async () => {
@@ -122,8 +116,7 @@ test('the service worker lists every file, and changes with any of them', () => 
 });
 test('data survives a restart; 14 backups are kept and other files are left alone', async () => {
   const log = openEventLog(file('data/log.sqlite'));
-  const id = (await (await accounts()).auth.api.getSession({ headers: new Headers({ cookie: learner }) }))!.user.id;
-  assert.deepEqual(log.read(id, 0), await read(0));
+  assert.deepEqual(log.read('learner', 0), await read(0));
   log.close();
   const files = fs.readdirSync(file('data/backups'));
   assert.equal(files.filter((f) => f.startsWith('log-')).length, 14);

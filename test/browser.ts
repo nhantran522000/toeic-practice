@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { createSession, type Person } from './session.ts';
 import type { EventPage, Group, LogEvent, PartId, Section, TestEntry } from '../lib/types.ts';
 
 /* The parts of Playwright used here; it is not a dependency of this project. */
@@ -15,7 +16,7 @@ export interface Locator {
   click(): Promise<void>; count(): Promise<number>;
 }
 export interface Page {
-  goto(url: string): Promise<unknown>; reload(): Promise<unknown>; click(selector: string): Promise<void>; fill(selector: string, text: string): Promise<void>; setViewportSize(size: { width: number; height: number }): Promise<void>;
+  goto(url: string): Promise<unknown>; reload(): Promise<unknown>; click(selector: string): Promise<void>; context(): Context; fill(selector: string, text: string): Promise<void>; setViewportSize(size: { width: number; height: number }): Promise<void>;
   textContent(selector: string): Promise<string | null>; getAttribute(selector: string, name: string): Promise<string | null>; isDisabled(selector: string): Promise<boolean>; isVisible(selector: string): Promise<boolean>;
   waitForSelector(selector: string, options?: { state?: 'attached' | 'detached'; timeout?: number }): Promise<unknown>; waitForTimeout(ms: number): Promise<void>;
   locator(selector: string, options?: { hasText?: string }): Locator; evaluate<T>(fn: string | (() => T | Promise<T>)): Promise<T>; route(url: string, handler: (route: { abort(): Promise<void>; continue(): Promise<void> }) => unknown, options?: { times: number }): Promise<void>;
@@ -23,13 +24,13 @@ export interface Page {
   on(event: 'pageerror', listener: (e: Error) => void): void; on(event: 'dialog', listener: (d: { message(): string }) => void): void;
 }
 export interface Context {
-  newPage(): Promise<Page>; clearPermissions(): Promise<void>; setOffline(offline: boolean): Promise<void>;
+  newPage(): Promise<Page>; addCookies(cookies: { name: string; value: string; url: string; secure: boolean }[]): Promise<void>; clearPermissions(): Promise<void>; setOffline(offline: boolean): Promise<void>;
   clock: { install(options: { time: number }): Promise<void>; fastForward(ms: number): Promise<void> };
 }
 interface Browser { newContext(options: Device): Promise<Context>; close(): Promise<void> }
 export type Device = typeof PHONE | typeof DESKTOP;
 
-export const LEARNER = { name: 'Learner', email: 'learner@example.com', password: 'a long password' };
+export const LEARNER: Person = { id: 'learner', name: 'Learner', email: 'learner@example.com' };
 const root = path.join(import.meta.dirname, '..'), load = createRequire(import.meta.url), build = path.join(root, '.next/standalone');
 export const testsDir = process.env.TESTS_DIR || path.join(root, 'sample');
 export const PHONE = { viewport: { width: 375, height: 740 }, deviceScaleFactor: 2 }, DESKTOP = { viewport: { width: 1280, height: 800 } };
@@ -51,14 +52,14 @@ export async function setUp({ appDir = build, bank = testsDir } = {}) {
   };
   const stop = () => new Promise<void>((resolve) => { server.once('exit', () => resolve()); server.kill('SIGKILL'); });
   await start();
-  const post = (route: string, body: object, cookie = '') => fetch(`${url}api/${route}`, { method: 'POST', headers: { 'content-type': 'application/json', origin: url.slice(0, -1), cookie }, body: JSON.stringify(body) });
-  const signInByRequest = async (user: typeof LEARNER) => (await post('auth/sign-in/email', user)).headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
-  assert.equal((await post('auth/sign-up/email', LEARNER)).status, 200);
-  const cookie = await signInByRequest(LEARNER);
+  await fetch(`${url}api/events`); // creates the tables
+  const { name, value } = createSession(path.join(dir, 'log'), LEARNER), cookie = `${name}=${value}`;
   process.on('exit', () => server.kill('SIGKILL'));
   const browser: Browser = await load(process.env.PLAYWRIGHT || 'playwright').chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   return {
-    url, dir, start, stop, post: (route: string, body: object) => post(route, body, cookie),
+    url, dir, start, stop, post: (route: string, body: object) => fetch(`${url}api/${route}`, { method: 'POST', headers: { 'content-type': 'application/json', origin: url.slice(0, -1), cookie }, body: JSON.stringify(body) }),
+    /** Leaves the browser as it is on the way back from Google. */
+    session: (context: Context, person: Person) => context.addCookies([{ ...createSession(path.join(dir, 'log'), person), url: 'https://localhost/', secure: true }]),
     async open(options: Device) {
       const context = await browser.newContext(options), page = await context.newPage();
       page.setDefaultTimeout(8000);
@@ -76,11 +77,9 @@ export async function until(check: () => Promise<boolean>, what: string) {
 }
 export const fits = async (page: Page, what: string) => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `horizontal overflow: ${what}`);
 export const shot = async (page: Page, name: string) => { if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `${name}.png`) }); };
-export async function signIn(page: Page, url: string, user = LEARNER) {
-  await page.goto(url);
-  await page.fill('[name=email]', user.email);
-  await page.fill('[name=password]', user.password);
-  await page.click('[type=submit]:not(:disabled)');
+export async function signIn(page: Page, app: Awaited<ReturnType<typeof setUp>>, person = LEARNER) {
+  await app.session(page.context(), person);
+  await page.goto(app.url);
   await page.waitForSelector('[data-page=dashboard]');
 }
 /** Leaves only these parts of a section switched on. */

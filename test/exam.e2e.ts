@@ -2,17 +2,18 @@
 import assert from 'node:assert/strict';
 import { partsOf } from '../lib/parts.ts';
 import type { AnswerEvent, Question } from '../lib/types.ts';
-import { DESKTOP, LEARNER, PHONE, done, firstTest, fits, focusOn, groups, newTest, setUp, shot, signIn, until } from './browser.ts';
+import { DESKTOP, PHONE, done, firstTest, fits, focusOn, groups, newTest, setUp, shot, signIn, until } from './browser.ts';
 
 const questions = groups.filter((g) => g.part === 5).map((g) => g.questions[0]), count = questions.length, LR = partsOf('LR');
 const [wrong, blank] = questions.slice(-2), other = (q: Question) => (q.answer + 1) % 4, id = (q: { n: number }) => `${firstTest.id}-${q.n}`;
 const app = await setUp(), { context, page } = await app.open(PHONE);
 
 await page.goto(app.url);
-await page.waitForSelector('[name=email]');
+await page.waitForSelector('[data-google]');
 assert.equal(await page.locator('[data-page]').count(), 0);
 await fits(page, 'login');
-await signIn(page, app.url);
+await shot(page, 'login');
+await signIn(page, app);
 await page.waitForSelector('html[data-offline-ready]', { state: 'attached', timeout: 15000 });
 assert.equal(await page.locator('main button').count(), 0, 'the empty dashboard has no buttons');
 await focusOn(page, [5], LR);
@@ -102,7 +103,7 @@ await shot(page, 'dashboard');
 done('missed questions can be practised once a day and stay on the list');
 
 const { page: mac } = await app.open(DESKTOP);
-await signIn(mac, app.url);
+await signIn(mac, app);
 await focusOn(mac, [1, 2, 3, 6, 7], LR);
 await newTest(mac, 'LR');
 await mac.click('[data-try-sound]');
@@ -159,30 +160,24 @@ await mac.click('[data-begin]');
 await mac.click('[data-leave]');
 done('a paused test is only given up after asking');
 
-const friend = { name: 'Friend', email: 'friend@example.com', password: 'another password' };
+const friend = { id: 'friend', name: 'Friend', email: 'friend@example.com' };
 await mac.click('[data-page=settings]');
 await mac.click('[data-sign-out]');
 await mac.waitForSelector('[data-page]', { state: 'detached' });
-await mac.waitForSelector('[name=email]');
+await mac.waitForSelector('[data-google]');
 assert.deepEqual(await mac.evaluate(async () => [(await indexedDB.databases()).length, (await caches.keys()).filter((k) => k.startsWith('tests-')).length]), [0, 0]);
-await mac.click('[data-mode]');
-for (const [name, value] of Object.entries(friend)) await mac.fill(`[name=${name}]`, value);
-await fits(mac, 'sign up');
-await shot(mac, 'sign-up');
-await mac.click('[type=submit]:not(:disabled)');
+await signIn(mac, app, friend);
 await mac.waitForSelector('[data-mistakes]');
 assert.match(await mac.textContent('[data-mistakes]') ?? '', /Không còn câu sai/);
 await mac.click('[data-page=practice]');
 assert.equal(await mac.isDisabled('[data-choice=continue]'), true);
-done('signing out clears the device; a friend signs up and starts empty');
+done('signing out clears the device; a friend signs in and starts empty');
 
 // Coming back from Google leaves a session and nothing else; the device may still hold another account.
-const { page: tablet } = await app.open(PHONE), session = (user: typeof LEARNER) => tablet.evaluate(`fetch('/api/auth/sign-in/email', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '${JSON.stringify({ email: user.email, password: user.password })}' }).then((r) => r.status)`);
-await tablet.goto(app.url);
-assert.equal(await session(LEARNER), 200);
-await tablet.reload();
+const { context: tabletContext, page: tablet } = await app.open(PHONE);
+await signIn(tablet, app);
 await tablet.waitForSelector('[data-result]');
-assert.equal(await session(friend), 200);
+await app.session(tabletContext, friend);
 await tablet.reload();
 await until(async () => /Không còn câu sai/.test(await tablet.textContent('[data-mistakes]').catch(() => '') ?? ''), 'the switch to the other account');
 assert.equal(await tablet.locator('[data-result]').count(), 0);
@@ -195,8 +190,8 @@ await newTest(page, 'LR');
 await page.click('[data-option="0"]');
 await page.waitForTimeout(2500); // the server refuses this sync
 await page.click('[data-leave]');
-await page.waitForSelector('[name=email]');
-await signIn(page, app.url, LEARNER);
+await page.waitForSelector('[data-google]');
+await signIn(page, app);
 await until(async () => (await app.events()).length > before, 'sync after signing in again');
 await page.click('[data-page=practice]');
 assert.equal(await page.isDisabled('[data-choice=continue]'), false);

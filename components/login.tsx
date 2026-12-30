@@ -1,59 +1,36 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { authClient, googleProblem, providers, saveAccount, type Account } from '../lib/auth-client.ts';
+import { useEffect, useState } from 'react';
+import { authClient, saveAccount, type Account } from '../lib/auth-client.ts';
 import { Button } from './ui/button.tsx';
 import { Card } from './ui/card.tsx';
-import { Field } from './ui/input.tsx';
-
-function enter(user: Account) {
-  saveAccount(user);
-  location.replace('/'); // starts clean with this account's own data
-}
-const messageFor = (status: number, signingUp: boolean) => {
-  if (status === 429) return 'Thử nhiều lần quá. Chờ một phút rồi thử lại.';
-  if (signingUp) return status === 422 ? 'Email này đã có tài khoản. Hãy đăng nhập.' : 'Chưa đăng ký được. Kiểm tra lại email và mật khẩu.';
-  return status === 401 ? 'Email hoặc mật khẩu chưa đúng.' : 'Chưa đăng nhập được. Thử lại sau.';
-};
 
 /** `expired`: the account that was signed in on this device; its work is still here. */
 export function Login({ expired }: { expired?: Account }) {
-  const { data } = useQuery({ queryKey: ['providers'], queryFn: providers });
-  const [signingUp, setSigningUp] = useState(false), [busy, setBusy] = useState(false), [problem, setProblem] = useState(googleProblem), held = expired?.id;
-  // Google comes back with a session that the device does not know about yet.
-  useEffect(() => { void authClient.getSession().then(({ data }) => { if (data && data.user.id !== held) enter(data.user); }, () => {}); }, [held]);
-
-  const run = async (work: () => Promise<{ data: { user?: Account } | null; error: { status: number } | null }>) => {
+  // Google comes back with `?error=` when it did not work.
+  const [busy, setBusy] = useState(false), [problem, setProblem] = useState(() => (new URLSearchParams(location.search).has('error') ? 'Chưa đăng nhập được. Thử lại nhé.' : '')), held = expired?.id;
+  // When it did work there is a session that the device does not know about yet.
+  useEffect(() => {
+    void authClient.getSession().then(({ data }) => {
+      if (!data || data.user.id === held) return;
+      saveAccount(data.user);
+      location.replace('/'); // starts clean with this account's own data
+    }, () => {});
+  }, [held]);
+  const signIn = async () => {
     setBusy(true);
     setProblem('');
-    const { data, error } = await work().catch(() => ({ data: null, error: { status: 0 } }));
-    if (data?.user) return enter(data.user);
-    if (error) { setProblem(error.status ? messageFor(error.status, signingUp) : 'Không kết nối được máy chủ. Kiểm tra mạng hoặc Tailscale.'); setBusy(false); }
+    const { error } = await authClient.signIn.social({ provider: 'google', callbackURL: '/', errorCallbackURL: '/' }).catch(() => ({ error: { status: 0 } }));
+    if (!error) return; // on the way to Google
+    setProblem(error.status ? 'Chưa đăng nhập được. Thử lại sau.' : 'Không kết nối được máy chủ. Kiểm tra mạng hoặc Tailscale.');
+    setBusy(false);
   };
-  const submit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const { name, email, password } = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
-    void run(() => (signingUp ? authClient.signUp.email({ name, email, password }) : authClient.signIn.email({ email, password })));
-  };
-  const google = () => run(async () => ({ data: null, error: (await authClient.signIn.social({ provider: 'google', callbackURL: '/', errorCallbackURL: '/' })).error }));
   return (
     <main className="mx-auto grid min-h-dvh w-full max-w-md content-center p-4">
-      <Card>
-        <h1 className="text-xl font-semibold">{signingUp ? 'Đăng ký' : 'Đăng nhập'}</h1>
-        {expired && <p className="mt-2">Phiên đăng nhập đã hết hạn. Bài làm vẫn còn trên máy này.</p>}
-        {data?.google && (
-          <>
-            <Button variant="outline" data-google className="mt-4 w-full" disabled={busy} onClick={() => void google()}><GoogleMark />Tiếp tục với Google</Button>
-            <p className="mt-4 flex items-center gap-3 text-sm text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">hoặc dùng email</p>
-          </>
-        )}
-        <form className="mt-4 space-y-4" onSubmit={submit}>
-          {signingUp && <Field label="Tên" name="name" autoComplete="name" maxLength={80} required />}
-          <Field label="Email" name="email" type="email" autoComplete="username" required />
-          <Field label={signingUp ? 'Mật khẩu, từ 8 ký tự' : 'Mật khẩu'} name="password" type="password" autoComplete={signingUp ? 'new-password' : 'current-password'} minLength={signingUp ? 8 : undefined} maxLength={128} required />
-          {problem && <p role="alert" className="text-bad">{problem}</p>}
-          <Button type="submit" className="w-full" disabled={busy}>{signingUp ? 'Tạo tài khoản' : 'Đăng nhập'}</Button>
-        </form>
-        <Button variant="ghost" data-mode className="mt-2 w-full" onClick={() => { setSigningUp(!signingUp); setProblem(''); }}>{signingUp ? 'Đã có tài khoản? Đăng nhập' : 'Chưa có tài khoản? Đăng ký'}</Button>
+      <Card className="space-y-4 text-center">
+        <h1 className="text-xl font-semibold">TOEIC Practice</h1>
+        {expired && <p>Phiên đăng nhập đã hết hạn. Bài làm vẫn còn trên máy này.</p>}
+        <Button variant="outline" data-google className="w-full" disabled={busy} onClick={() => void signIn()}><GoogleMark />Đăng nhập bằng Google</Button>
+        {problem && <p role="alert" className="text-bad">{problem}</p>}
+        <a href="/privacy" className="inline-block text-sm text-muted-foreground underline">Quyền riêng tư</a>
       </Card>
     </main>
   );

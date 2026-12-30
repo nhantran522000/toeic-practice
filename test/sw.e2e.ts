@@ -10,7 +10,7 @@ const app = await setUp(), { page } = await app.open(DESKTOP);
 const script = (name: string, args: string[], input = '') => execFileSync(process.execPath, [path.join(import.meta.dirname, `../scripts/${name}.ts`), ...args], { input, encoding: 'utf8', env: { ...process.env, DATA_DIR: path.join(app.dir, 'log'), TESTS_DIR: testsDir }, stdio: ['pipe', 'pipe', 'pipe'] });
 const responses = async () => (await app.events()).filter((e): e is ResponseEvent => e.type === 'response');
 
-await signIn(page, app.url);
+await signIn(page, app);
 await newTest(page, 'SW');
 assert.match(await page.textContent('[data-problem]') ?? '', /Chưa có đề nào đủ/); // the sample lacks some parts
 await focusOn(page, ['S1', 'S5', 'W1', 'W8'], partsOf('SW'));
@@ -69,7 +69,7 @@ done('grades and feedback written on the server reach the device');
 const { page: phone } = await app.open(PHONE);
 await phone.goto(app.url);
 await phone.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError')); });
-await signIn(phone, app.url);
+await signIn(phone, app);
 await phone.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError')); });
 await phone.waitForTimeout(1500); // the settings arrive with the first sync
 await newTest(phone, 'SW');

@@ -1,4 +1,4 @@
-// Accounts. Anyone can sign up, with a password or with Google; nothing is sent by email. Server only.
+// Accounts. Anyone with a Google account can sign in. Server only.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,8 +15,8 @@ function secret() {
   if (!fs.existsSync(file)) fs.writeFileSync(file, crypto.randomBytes(32).toString('hex'), { mode: 0o600 });
   return fs.readFileSync(file, 'utf8');
 }
-/** The OAuth client as downloaded from Google Cloud, saved as `google.json` in the data folder. Without it there is no Google button. */
-export function googleApp() {
+/** The OAuth client as downloaded from Google Cloud, saved as `google.json` in the data folder. Without it nobody can sign in. */
+function googleApp() {
   const file = path.join(dataDir(), 'google.json');
   if (!fs.existsSync(file)) return;
   const { web } = JSON.parse(fs.readFileSync(file, 'utf8')) as { web: { client_id: string; client_secret: string } };
@@ -29,11 +29,9 @@ async function create() {
   const google = googleApp();
   const auth = betterAuth({
     database, secret: secret(),
-    // Emails are not verified, so Google never joins a password account by itself: whoever took the address first would get in.
-    emailAndPassword: { enabled: true, minPasswordLength: 8 },
     socialProviders: google && { google },
     session: { expiresIn: 90 * DAY, updateAge: DAY },
-    rateLimit: { enabled: true, window: 60, max: 100, customRules: { '/sign-in/email': { window: 60, max: 10 }, '/sign-up/email': { window: 60, max: 5 } } },
+    rateLimit: { enabled: true, window: 60, max: 100 },
     advanced: { trustedProxyHeaders: true }, // the app only listens on localhost, behind the proxy
     telemetry: { enabled: false },
   });

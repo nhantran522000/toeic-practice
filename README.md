@@ -5,7 +5,7 @@ An installable web app for taking TOEIC practice tests in all four skills. The i
 - **Dashboard:** feedback, what to do next, charts, and the mistakes that are left. Submitted tests open their results.
 - **Practice:** continue a paused test, take a new one (a random unsolved test; once all are solved, the oldest), or practise the questions you missed. A test covers Listening and Reading, or Speaking and Writing. A missed question leaves the list after five right answers in a row, on different days.
 - **Test:** the passage on the left, the questions on the right, a map of all questions, and a clock. Nothing tells right from wrong until you submit. Recordings play once; spoken replies follow the preparation and answer times of the real test.
-- **Settings:** the parts to focus on, password and Google.
+- **Settings:** the parts to focus on, and signing out.
 
 It works offline (recordings need a connection), keeps answers in the browser, and syncs them when the server is reachable. Speaking and Writing are graded by hand: `scripts/grade.ts` lists the replies and saves scores, `scripts/feedback.ts` puts a message on the dashboard. The app itself calls no AI service.
 
@@ -21,9 +21,9 @@ npm start            # http://127.0.0.1:8787
 
 `npm run dev` starts the development server. The service worker is only installed in production builds.
 
-Anyone who can reach the server can sign up, and every account has its own log. The server listens on localhost only. Browsers allow the microphone only over HTTPS, so to use the app from a phone put an HTTPS proxy in front of it, for example `tailscale serve --bg 8787`.
+Anyone who can reach the server can sign in with a Google account, and every account has its own log. The server listens on localhost only. Browsers allow the microphone only over HTTPS, so to use the app from a phone put an HTTPS proxy in front of it, for example `tailscale serve --bg 8787`.
 
-To offer signing in with Google, create an OAuth client of the type "Web application" in Google Cloud with the redirect address `https://<your address>/api/auth/callback/google`, save the downloaded file as `data/google.json`, and restart the server. A forgotten password cannot be reset, because the app sends no email.
+Signing in needs a Google OAuth client: create an OAuth client of the type "Web application" in Google Cloud with the redirect address `https://<your address>/api/auth/callback/google`, save the downloaded file as `data/google.json`, and restart the server.
 
 `./deploy.sh <ssh-host>` builds the app, copies it to a Linux machine and runs it there with Docker Compose. The server needs Docker, and Node 22.18 or later for the scripts. The accounts and logs (`data/`) and the question bank (`tests-data/`) stay in the app's folder on the server and are mounted into the container, never copied into the image. To try a build next to the live one, use another port and folder: `PORT=8788 ./deploy.sh <ssh-host> toeic-practice-trial`.
 
@@ -53,7 +53,7 @@ The app is one static page that runs entirely in the browser, because it has to 
 
 | Path | Role |
 | --- | --- |
-| `app/api/auth`, `app/api/providers` | Accounts (Better Auth), and the ways to sign in |
+| `app/api/auth` | Accounts (Better Auth) |
 | `app/api/events`, `app/api/recordings` | Read and append events, store spoken replies |
 | `app/tests/[file]`, `app/media/[test]/[file]` | Question bank, recordings and pictures |
 | `app/sw.js` | A service worker that lists the files of the current build |

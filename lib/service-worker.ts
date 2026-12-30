@@ -40,10 +40,10 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event, url = new URL(request.url);
-  if (request.method !== 'GET' || url.origin !== location.origin || /^\\/(api|media)\\//.test(url.pathname)) return;
+  if (request.method !== 'GET' || url.origin !== location.origin || /^\\/(api|media)\\//.test(url.pathname) || (request.mode === 'navigate' && url.pathname !== '/')) return;
   event.respondWith((async () => {
     const isTest = url.pathname.startsWith('/tests/');
-    const cache = await caches.open(isTest ? TESTS_CACHE : SHELL_CACHE), key = request.mode === 'navigate' ? '/' : url.pathname;
+    const cache = await caches.open(isTest ? TESTS_CACHE : SHELL_CACHE), key = url.pathname;
     const hit = await cache.match(key, { ignoreVary: true });
     if (hit) return hit;
     const response = await fetch(request);
