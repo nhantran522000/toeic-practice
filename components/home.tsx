@@ -25,10 +25,10 @@ interface Props {
 
 export function Home({ index, listening, onListen, onRun, onPractise, onFind, onWords, onGame, onResults }: Props) {
   const store = useStore(), progress = useMemo(() => computeProgress(store.events), [store.events]);
-  const [openTest, setOpenTest] = useState<string | null>(null), [list, setList] = useState(() => settings.list);
+  const [openTest, setOpenTest] = useState<string | null>(null), heard = useMemo(() => firstAnswers(store.events), [store.events]);
   useScrollTop();
   const mastered = Object.values(progress.tests).filter((t) => t.mastered).length;
-  const listen = listening.length > 0 && list === 'listen';
+  const collections = Object.entries(Object.groupBy(index, (t) => t.title.replace(/ Test \d+$/, '')));
   const titleOf = (id: string) => index.find((t) => t.id === id)?.title ?? id;
 
   return (
@@ -43,12 +43,10 @@ export function Home({ index, listening, onListen, onRun, onPractise, onFind, on
           <span className="arrow">›</span>
         </button>
       ))}
-      {listening.length > 0 && <div className="switch lists">{(['read', 'listen'] as const).map((l) => <button key={l} data-list={l} aria-pressed={l === list} onClick={() => { settings.list = l; setList(l); }}>{l === 'read' ? 'Đề đọc' : 'Đề nghe'}</button>)}</div>}
-      {listen && <ListenList tests={listening} events={store.events} openTest={openTest} onOpen={setOpenTest} onListen={onListen} />}
-      {!listen && collectionsOf(index).map(([title, tests = []]) => (
+      {collections.map(([title, tests = []]) => (
         <section key={title} className="collection">
           <h2>{title}</h2>
-          {tests.map((t) => <TestRow key={t.id} test={t} progress={progress} open={openTest === t.id} onToggle={() => setOpenTest(openTest === t.id ? null : t.id)} onRun={onRun} onResults={onResults} />)}
+          {tests.map((t) => <TestRow key={t.id} test={t} recordings={listening.find((l) => l.id === t.id)} heard={heard} onListen={onListen} progress={progress} open={openTest === t.id} onToggle={() => setOpenTest(openTest === t.id ? null : t.id)} onRun={onRun} onResults={onResults} />)}
         </section>
       ))}
       <p className="dim small" style={{ marginTop: 28 }} id="sync">{syncText(store)}</p>
@@ -57,7 +55,6 @@ export function Home({ index, listening, onListen, onRun, onPractise, onFind, on
   );
 }
 
-const collectionsOf = <T extends { title: string }>(tests: T[]) => Object.entries(Object.groupBy(tests, (t) => t.title.replace(/ Test \d+$/, '')));
 const LISTEN_NAMES = { 1: 'nghe và xem tranh', 2: 'nghe câu hỏi, chọn câu đáp' };
 
 function ListenTask({ tests, events, onListen }: { tests: ListenTest[]; events: LogEvent[]; onListen: Props['onListen'] }) {
@@ -68,32 +65,6 @@ function ListenTask({ tests, events, onListen }: { tests: ListenTest[]; events: 
       <span><b>Nghe {round.questions.length} câu</b><span className="dim small">{round.test.title}, Part {round.part}: {LISTEN_NAMES[round.part]}. Khoảng 3 phút</span></span><span className="arrow">›</span>
     </button>
   );
-}
-
-function ListenList({ tests, events, openTest, onOpen, onListen }: { tests: ListenTest[]; events: LogEvent[]; openTest: string | null; onOpen: (id: string | null) => void; onListen: Props['onListen'] }) {
-  const answers = useMemo(() => firstAnswers(events), [events]);
-  return collectionsOf(tests).map(([title, list = []]) => (
-    <section key={title} className="collection">
-      <h2>{title}</h2>
-      {list.map((test) => {
-        const scores = LISTEN_PARTS.map((part) => ({ part, ...listenScore(test, part, answers) })), open = openTest === test.id;
-        return (
-          <div key={test.id} className="test">
-            <button data-listen-test={test.id} aria-expanded={open} onClick={() => onOpen(open ? null : test.id)}>
-              <span className="name">{test.title.match(/Test \d+$/)?.[0] ?? test.title}</span>
-              <span className="scores num">{scores.map((s) => <span key={s.part} className={!s.done ? '' : s.correct === s.total ? 'perfect' : 'filled'}>{s.done ? `${s.correct}/${s.done}` : `P${s.part}`}</span>)}</span>
-            </button>
-            {open && <div className="parts">{scores.map((s) => (
-              <div key={s.part} className="row">
-                <div><b>Part {s.part}</b> <span className="dim small num">{s.total} câu{s.done > 0 && ` · đã nghe ${s.done}, đúng ${s.correct}`}</span></div>
-                <button className="btn" data-listen-part={s.part} onClick={() => onListen(roundFor(test, s.part, answers))}>{!s.done ? 'Nghe' : s.done < s.total ? 'Nghe tiếp' : s.correct < s.total ? 'Nghe lại câu sai' : 'Nghe lại'}</button>
-              </div>
-            ))}</div>}
-          </div>
-        );
-      })}
-    </section>
-  ));
 }
 
 const GAME_NOTES: Record<Game, string> = { match: '5 từ, 5 nghĩa', duel: '5 câu ngắn' };
@@ -139,15 +110,19 @@ function Practice({ progress, events, onPractise, onFind, onWords }: { progress:
   );
 }
 
-interface RowProps { test: TestEntry; progress: Progress; onRun: Props['onRun']; onResults: Props['onResults'] }
+interface RowProps { test: TestEntry; recordings?: ListenTest; heard: ReturnType<typeof firstAnswers>; onListen: Props['onListen']; progress: Progress; onRun: Props['onRun']; onResults: Props['onResults'] }
 
 function TestRow({ open, onToggle, ...row }: RowProps & { open: boolean; onToggle: () => void }) {
-  const { test, progress } = row, state = progress.tests[test.id];
+  const { test, recordings, heard, progress } = row, state = progress.tests[test.id];
   return (
     <div className="test">
       <button data-test={test.id} aria-expanded={open} onClick={onToggle}>
         <span className="name">{test.title.match(/Test \d+$/)?.[0] ?? test.title}{state?.mastered && <> <span className="badge">Thạo</span></>}</span>
         <span className="scores num">
+          {recordings && LISTEN_PARTS.map((p) => {
+            const { done, correct, total } = listenScore(recordings, p, heard);
+            return <span key={p} className={!done ? '' : correct === total ? 'perfect' : 'filled'}>{done ? `${correct}/${done}` : `P${p}`}</span>;
+          })}
           {PARTS.map((p) => {
             const score = state?.parts[p];
             return <span key={p} className={!score ? '' : score.correct === score.total ? 'perfect' : 'filled'}>{score ? `${score.correct}/${score.total}` : `P${p}`}</span>;
@@ -166,7 +141,7 @@ const MODES: Record<ModeName, { name: string; note: string }> = {
   exam: { name: 'Thi thử', note: 'Có đồng hồ, nộp bài xong mới biết đúng sai.' },
 };
 
-function Parts({ test, progress, onRun, onResults }: RowProps) {
+function Parts({ test, recordings, heard, onListen, progress, onRun, onResults }: RowProps) {
   const [mode, setMode] = useState(() => settings.mode), [coloring, setColoring] = useState(() => settings.coloring);
   const learning = new Set(Object.entries(progress.openMisses).filter(([id]) => splitId(id)[0] === test.id).map(([, skill]) => skill)).size;
   const start = (part: Part | 'all') => onRun({ attempt: crypto.randomUUID(), test: test.id, part, answers: {}, times: {}, position: 0, ...(mode !== 'exam' && { style: mode }) });
@@ -174,6 +149,17 @@ function Parts({ test, progress, onRun, onResults }: RowProps) {
 
   return (
     <div className="parts">
+      {recordings && <h3>Nghe</h3>}
+      {recordings && LISTEN_PARTS.map((p) => {
+        const { total, done, correct } = listenScore(recordings, p, heard);
+        return (
+          <div key={p} className="row">
+            <div><b>Part {p}</b> <span className="dim small num">{total} câu{done > 0 && ` · đã nghe ${done}, đúng ${correct}`}</span></div>
+            <button className="btn" data-listen-part={p} onClick={() => onListen(roundFor(recordings, p, heard))}>{!done ? 'Nghe' : done < total ? 'Nghe tiếp' : correct < total ? 'Nghe lại câu sai' : 'Nghe lại'}</button>
+          </div>
+        );
+      })}
+      {recordings && <h3>Đọc</h3>}
       <div className="switch">{(Object.keys(MODES) as ModeName[]).map((m) => <button key={m} data-mode={m} aria-pressed={m === mode} onClick={() => choose(m)}>{MODES[m].name}</button>)}</div>
       <p className="dim small">{MODES[mode].note}</p>
       {mode === 'steps' && <label className="check"><input type="checkbox" checked={coloring} onChange={(e) => { settings.coloring = e.target.checked; setColoring(e.target.checked); }} />Có bước tô từ loại ở Part 5</label>}

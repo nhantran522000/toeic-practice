@@ -21,8 +21,6 @@ export function device(): string {
 export const settings = {
   get mode(): Style | 'exam' { return localStorage.mode ?? 'steps'; },
   saveMode(mode: Style | 'exam') { localStorage.mode = mode; },
-  get list(): 'read' | 'listen' { return localStorage.list ?? 'read'; },
-  set list(list: 'read' | 'listen') { localStorage.list = list; },
   get coloring() { return localStorage.coloring !== '0'; },
   set coloring(on: boolean) { localStorage.coloring = on ? '1' : '0'; },
 };
