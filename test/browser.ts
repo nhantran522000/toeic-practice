@@ -18,7 +18,7 @@ export interface Page {
   goto(url: string): Promise<unknown>; reload(): Promise<unknown>; click(selector: string): Promise<void>; fill(selector: string, text: string): Promise<void>; setViewportSize(size: { width: number; height: number }): Promise<void>;
   textContent(selector: string): Promise<string | null>; getAttribute(selector: string, name: string): Promise<string | null>; isDisabled(selector: string): Promise<boolean>; isVisible(selector: string): Promise<boolean>;
   waitForSelector(selector: string, options?: { state?: 'attached' | 'detached'; timeout?: number }): Promise<unknown>; waitForTimeout(ms: number): Promise<void>;
-  locator(selector: string, options?: { hasText?: string }): Locator; evaluate<T>(fn: () => T | Promise<T>): Promise<T>; route(url: string, handler: (route: { abort(): Promise<void>; continue(): Promise<void> }) => unknown, options?: { times: number }): Promise<void>;
+  locator(selector: string, options?: { hasText?: string }): Locator; evaluate<T>(fn: string | (() => T | Promise<T>)): Promise<T>; route(url: string, handler: (route: { abort(): Promise<void>; continue(): Promise<void> }) => unknown, options?: { times: number }): Promise<void>;
   screenshot(options: { path: string }): Promise<unknown>; setDefaultTimeout(ms: number): void;
   on(event: 'pageerror', listener: (e: Error) => void): void; on(event: 'dialog', listener: (d: { message(): string }) => void): void;
 }
@@ -29,7 +29,7 @@ export interface Context {
 interface Browser { newContext(options: Device): Promise<Context>; close(): Promise<void> }
 export type Device = typeof PHONE | typeof DESKTOP;
 
-export const OWNER = { name: 'Owner', email: 'owner@example.com', password: 'a long password' };
+export const LEARNER = { name: 'Learner', email: 'learner@example.com', password: 'a long password' };
 const root = path.join(import.meta.dirname, '..'), load = createRequire(import.meta.url), build = path.join(root, '.next/standalone');
 export const testsDir = process.env.TESTS_DIR || path.join(root, 'sample');
 export const PHONE = { viewport: { width: 375, height: 740 }, deviceScaleFactor: 2 }, DESKTOP = { viewport: { width: 1280, height: 800 } };
@@ -43,6 +43,8 @@ const freePort = () => new Promise<number>((resolve) => { const s = net.createSe
 export async function setUp({ appDir = build, bank = testsDir } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-')), port = await freePort(), url = `http://localhost:${port}/`, errors: string[] = [];
   let server: ChildProcess;
+  fs.mkdirSync(path.join(dir, 'log'));
+  fs.writeFileSync(path.join(dir, 'log/google.json'), JSON.stringify({ web: { client_id: 'client', client_secret: 'secret' } }));
   const start = async (db = 'log') => {
     server = spawn(process.execPath, [path.join(appDir, 'server.js')], { env: { ...process.env, PORT: String(port), HOSTNAME: '127.0.0.1', DATA_DIR: path.join(dir, db), TESTS_DIR: bank }, stdio: ['ignore', 'ignore', 'inherit'] });
     await until(() => fetch(`${url}api/health`).then((r) => r.ok, () => false), 'server start');
@@ -50,9 +52,9 @@ export async function setUp({ appDir = build, bank = testsDir } = {}) {
   const stop = () => new Promise<void>((resolve) => { server.once('exit', () => resolve()); server.kill('SIGKILL'); });
   await start();
   const post = (route: string, body: object, cookie = '') => fetch(`${url}api/${route}`, { method: 'POST', headers: { 'content-type': 'application/json', origin: url.slice(0, -1), cookie }, body: JSON.stringify(body) });
-  const signInByRequest = async (user: typeof OWNER) => (await post('auth/sign-in/email', user)).headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
-  assert.equal((await post('setup', OWNER)).status, 200);
-  const cookie = await signInByRequest(OWNER);
+  const signInByRequest = async (user: typeof LEARNER) => (await post('auth/sign-in/email', user)).headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+  assert.equal((await post('auth/sign-up/email', LEARNER)).status, 200);
+  const cookie = await signInByRequest(LEARNER);
   process.on('exit', () => server.kill('SIGKILL'));
   const browser: Browser = await load(process.env.PLAYWRIGHT || 'playwright').chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   return {
@@ -74,7 +76,7 @@ export async function until(check: () => Promise<boolean>, what: string) {
 }
 export const fits = async (page: Page, what: string) => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `horizontal overflow: ${what}`);
 export const shot = async (page: Page, name: string) => { if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `${name}.png`) }); };
-export async function signIn(page: Page, url: string, user = OWNER) {
+export async function signIn(page: Page, url: string, user = LEARNER) {
   await page.goto(url);
   await page.fill('[name=email]', user.email);
   await page.fill('[name=password]', user.password);

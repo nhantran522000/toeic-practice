@@ -7,12 +7,12 @@ import { dataDir } from './data-dir.ts';
 import { testsDir } from './test-bank.ts';
 import type { LogEvent } from './types.ts';
 
-/** Without an email: the owner of the app. */
+/** The email may be left out while there is only one account. */
 export function openAccountLog(email?: string) {
   const accounts = new DatabaseSync(path.join(dataDir(), 'accounts.sqlite'), { readOnly: true });
-  const user = email ? accounts.prepare('SELECT id, name FROM user WHERE email=?').get(email.toLowerCase()) : accounts.prepare("SELECT id, name FROM user WHERE role='admin' ORDER BY createdAt LIMIT 1").get();
+  const users = accounts.prepare('SELECT id, name, email FROM user ORDER BY createdAt').all(), user = email ? users.find((u) => u.email === email.toLowerCase()) : users.length === 1 && users[0];
   accounts.close();
-  if (!user) throw new Error(email ? `no account for ${email}` : 'no account yet');
+  if (!user) throw new Error(`which account? ${users.map((u) => u.email).join(', ') || 'there are none yet'}`);
   const id = String(user.id), db = new DatabaseSync(path.join(dataDir(), 'log.sqlite'));
   db.exec('PRAGMA busy_timeout=5000');
   return {

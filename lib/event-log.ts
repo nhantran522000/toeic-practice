@@ -27,24 +27,12 @@ const Event = z.discriminatedUnion('type', [
 ]);
 
 const TABLE = 'events(seq INTEGER PRIMARY KEY AUTOINCREMENT, user TEXT NOT NULL, id TEXT NOT NULL, t REAL NOT NULL, type TEXT NOT NULL, body TEXT NOT NULL, UNIQUE(user, id))';
-/** Logs from before there were accounts have no owner; `claim` gives them to the first account. */
-function addOwners(db: DatabaseSync, backupDir?: string) {
-  if (db.prepare("SELECT 1 FROM pragma_table_info('events') WHERE name='user'").get()) return;
-  if (backupDir) {
-    fs.mkdirSync(backupDir, { recursive: true });
-    const copy = path.join(backupDir, 'before-accounts.sqlite');
-    if (!fs.existsSync(copy)) db.prepare('VACUUM INTO ?').run(copy);
-  }
-  db.exec(`BEGIN; ALTER TABLE events RENAME TO old_events; CREATE TABLE ${TABLE};
-    INSERT INTO events(seq, user, id, t, type, body) SELECT seq, '', id, t, type, body FROM old_events; DROP TABLE old_events; COMMIT;`);
-}
 
 export function openEventLog(file: string, backupDir?: string) {
   const db = new DatabaseSync(file);
   db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=5000;
     CREATE TABLE IF NOT EXISTS ${TABLE};
     CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);`);
-  addOwners(db, backupDir);
   db.prepare('INSERT OR IGNORE INTO meta VALUES(?, ?)').run('server', crypto.randomUUID());
   const server = String(db.prepare("SELECT value FROM meta WHERE key='server'").get()!.value);
   const find = db.prepare('SELECT t, type FROM events WHERE user=? AND id=?'), remove = db.prepare('DELETE FROM events WHERE user=? AND id=?');
@@ -70,8 +58,6 @@ export function openEventLog(file: string, backupDir?: string) {
       const rows = page.all(user, after, PAGE_SIZE);
       return { server, events: rows.map((r) => JSON.parse(String(r.body))), cursor: Number(rows.at(-1)?.seq ?? after), more: rows.length === PAGE_SIZE };
     },
-    /** Gives the log from before there were accounts to its owner. */
-    claim(user: string) { return Number(db.prepare("UPDATE events SET user=? WHERE user=''").run(user).changes); },
     append(user: string, list: unknown[]): AppendResult {
       let saved = 0;
       const rejected: (string | null)[] = [];

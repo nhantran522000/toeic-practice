@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { partsOf } from '../lib/parts.ts';
 import type { AnswerEvent, Question } from '../lib/types.ts';
-import { DESKTOP, OWNER, PHONE, done, firstTest, fits, focusOn, groups, newTest, setUp, shot, signIn, until } from './browser.ts';
+import { DESKTOP, LEARNER, PHONE, done, firstTest, fits, focusOn, groups, newTest, setUp, shot, signIn, until } from './browser.ts';
 
 const questions = groups.filter((g) => g.part === 5).map((g) => g.questions[0]), count = questions.length, LR = partsOf('LR');
 const [wrong, blank] = questions.slice(-2), other = (q: Question) => (q.answer + 1) % 4, id = (q: { n: number }) => `${firstTest.id}-${q.n}`;
@@ -161,22 +161,32 @@ done('a paused test is only given up after asking');
 
 const friend = { name: 'Friend', email: 'friend@example.com', password: 'another password' };
 await mac.click('[data-page=settings]');
-for (const [name, value] of Object.entries(friend)) await mac.fill(`[data-people] [name=${name}]`, value);
-await mac.click('[data-people] [type=submit]');
-await mac.waitForSelector('[data-people] [role=status].text-good');
-await fits(mac, 'people');
 await mac.click('[data-sign-out]');
 await mac.waitForSelector('[data-page]', { state: 'detached' });
 await mac.waitForSelector('[name=email]');
 assert.deepEqual(await mac.evaluate(async () => [(await indexedDB.databases()).length, (await caches.keys()).filter((k) => k.startsWith('tests-')).length]), [0, 0]);
-await signIn(mac, app.url, friend);
+await mac.click('[data-mode]');
+for (const [name, value] of Object.entries(friend)) await mac.fill(`[name=${name}]`, value);
+await fits(mac, 'sign up');
+await shot(mac, 'sign-up');
+await mac.click('[type=submit]:not(:disabled)');
 await mac.waitForSelector('[data-mistakes]');
 assert.match(await mac.textContent('[data-mistakes]') ?? '', /Không còn câu sai/);
-await mac.click('[data-page=settings]');
-assert.equal(await mac.locator('[data-people]').count(), 0);
 await mac.click('[data-page=practice]');
 assert.equal(await mac.isDisabled('[data-choice=continue]'), true);
-done('the owner adds a friend; signing out clears the device, and the friend starts empty');
+done('signing out clears the device; a friend signs up and starts empty');
+
+// Coming back from Google leaves a session and nothing else; the device may still hold another account.
+const { page: tablet } = await app.open(PHONE), session = (user: typeof LEARNER) => tablet.evaluate(`fetch('/api/auth/sign-in/email', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '${JSON.stringify({ email: user.email, password: user.password })}' }).then((r) => r.status)`);
+await tablet.goto(app.url);
+assert.equal(await session(LEARNER), 200);
+await tablet.reload();
+await tablet.waitForSelector('[data-result]');
+assert.equal(await session(friend), 200);
+await tablet.reload();
+await until(async () => /Không còn câu sai/.test(await tablet.textContent('[data-mistakes]').catch(() => '') ?? ''), 'the switch to the other account');
+assert.equal(await tablet.locator('[data-result]').count(), 0);
+done('a session from elsewhere signs the device in, and never mixes two accounts');
 
 const before = (await app.events()).length;
 await app.post('auth/revoke-other-sessions', {});
@@ -186,7 +196,7 @@ await page.click('[data-option="0"]');
 await page.waitForTimeout(2500); // the server refuses this sync
 await page.click('[data-leave]');
 await page.waitForSelector('[name=email]');
-await signIn(page, app.url, OWNER);
+await signIn(page, app.url, LEARNER);
 await until(async () => (await app.events()).length > before, 'sync after signing in again');
 await page.click('[data-page=practice]');
 assert.equal(await page.isDisabled('[data-choice=continue]'), false);

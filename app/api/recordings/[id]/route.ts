@@ -17,7 +17,7 @@ export async function PUT(request: Request, { params }: Context) {
   if (Number(request.headers.get('content-length')) > MAX_SIZE) return refuse(413, 'too large');
   const body = new Uint8Array(await request.arrayBuffer());
   if (!body.length || body.length > MAX_SIZE) return refuse(body.length ? 413 : 400, 'wrong size');
-  const file = path.join(dataDir('recordings', user.id), `${id}.${extension}`);
+  const file = path.join(/* turbopackIgnore: true */ dataDir('recordings', user.id), `${id}.${extension}`);
   await fs.writeFile(`${file}.part`, body);
   await fs.rename(`${file}.part`, file); // a broken upload never looks finished
   return Response.json({ ok: true });
@@ -27,7 +27,7 @@ export async function GET(request: Request, { params }: Context) {
   if (!user) return signedOut();
   if (!isId(id)) return refuse(404, 'not found');
   for (const [type, extension] of Object.entries(TYPES)) {
-    const body = await fs.readFile(path.join(dataDir('recordings', user.id), `${id}.${extension}`)).catch(() => null);
+    const body = await fs.readFile(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ dataDir('recordings', user.id), `${id}.${extension}`)).catch(() => null);
     if (body) return sendFile(request, body, type);
   }
   return refuse(404, 'not found');

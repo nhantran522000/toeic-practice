@@ -26,7 +26,7 @@ export function App() {
   useEffect(() => {
     let active = true;
     const saved = savedAccount();
-    const ready = saved ? openStore(saved.id, saved.role === 'admin') : Promise.resolve();
+    const ready = saved ? openStore(saved.id) : Promise.resolve();
     void ready.then(() => { if (active) { setAccount(saved); setOpened(true); } });
     return () => { active = false; };
   }, []);
@@ -60,7 +60,7 @@ function Home({ account }: { account: Account }) {
   }, []);
 
   if (screen.name === 'exam') return <Exam onLeave={() => show('practice')} onResults={(attempt) => showResults(attempt, 'practice')} />;
-  if (signedOut) return <Login expired />;
+  if (signedOut) return <Login expired={account} />;
   if (screen.name === 'results' && loaded) return <Results key={screen.attempt} bank={loaded} attempt={screen.attempt} onHome={() => show(screen.from)} />;
   const page = idle ? screen.name as Page : 'dashboard';
   return (

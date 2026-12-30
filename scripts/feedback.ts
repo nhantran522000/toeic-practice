@@ -1,4 +1,4 @@
-// node scripts/feedback.ts [email] < feedback.txt   Shows the text on the dashboard of an account (default: the owner).
+// node scripts/feedback.ts [email] < feedback.txt   Shows the text on the dashboard of an account (can be left out while there is only one).
 import fs from 'node:fs';
 import { openAccountLog, serverEvent } from '../lib/account-log.ts';
 

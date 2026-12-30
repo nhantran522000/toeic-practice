@@ -1,4 +1,4 @@
-// node scripts/log.ts [days] [email]   Summarise an account's log (default: 7 days, the owner). Read-only.
+// node scripts/log.ts [days] [email]   Summarise an account's log (default: 7 days; the email can be left out while there is only one account). Read-only.
 import { openAccountLog, readBank } from '../lib/account-log.ts';
 import { ALL_PARTS, partName } from '../lib/parts.ts';
 import { attemptsOf, currentFocus, dashboard, dayOf, mistakes } from '../lib/progress.ts';

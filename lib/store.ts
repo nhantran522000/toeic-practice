@@ -9,7 +9,7 @@ export interface Snapshot { events: LogEvent[]; pending: number; online: boolean
 const BATCH = 500, TIMEOUT = 15000, UPLOAD_TIMEOUT = 120000, OLD_DATABASE = 'toeic-practice';
 const EMPTY: Snapshot = { events: [], pending: 0, online: null, signedOut: false };
 const entries = new Map<string, Entry>(), listeners = new Set<() => void>();
-let db: IDBDatabase, snapshot = EMPTY, online: boolean | null = null, signedOut = false, unsentRecordings = 0;
+let db: IDBDatabase, account = '', snapshot = EMPTY, online: boolean | null = null, signedOut = false, unsentRecordings = 0;
 let running: Promise<void> | null = null, timer: ReturnType<typeof setTimeout> | undefined;
 
 const request = <T>(r: IDBRequest<T>) => new Promise<T>((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
@@ -27,10 +27,10 @@ export const allEvents = () => [...entries.values()].map((r) => r.event);
 
 const databaseOf = (user: string) => `toeic-${user}`;
 let opening: Promise<void> | undefined;
-/** `importOld`: also take over what the version without accounts had not sent yet. */
-export const openStore = (user: string, importOld: boolean) => (opening ??= load(user, importOld));
+export const openStore = (user: string) => (opening ??= load(user));
 
-async function load(user: string, importOld: boolean) {
+async function load(user: string) {
+  account = user;
   const open = indexedDB.open(databaseOf(user), 1);
   open.onupgradeneeded = () => {
     open.result.createObjectStore('events', { keyPath: 'id' });
@@ -40,18 +40,8 @@ async function load(user: string, importOld: boolean) {
   db = await request(open);
   for (const r of await request<Entry[]>(db.transaction('events').objectStore('events').getAll())) entries.set(r.id, r);
   unsentRecordings = await request(db.transaction('recordings').objectStore('recordings').count());
-  if (importOld && !(await getMeta<boolean>('imported'))) {
-    await write((await unsentOldEvents()).filter((e) => !entries.has(e.id)).map((event) => ({ id: event.id, event, synced: 0 })));
-    await setMeta({ imported: true });
-  }
   publish();
   void navigator.storage?.persist?.();
-}
-async function unsentOldEvents(): Promise<LogEvent[]> {
-  if (!(await indexedDB.databases()).some((d) => d.name === OLD_DATABASE)) return [];
-  const old = await request(indexedDB.open(OLD_DATABASE)), rows = await request<Entry[]>(old.transaction('events').objectStore('events').getAll());
-  old.close();
-  return rows.filter((r) => !r.synced).map((r) => r.event);
 }
 /** Removes this account's data from the device. Only call it when nothing is pending. */
 export async function eraseStore(user: string) {
@@ -119,7 +109,7 @@ export function sync() {
 }
 
 async function call<T>(url: string, options?: RequestInit, timeout = TIMEOUT): Promise<T> {
-  const res = await fetch(url, { ...options, signal: AbortSignal.timeout(timeout) });
+  const res = await fetch(url, { ...options, headers: { ...options?.headers, 'x-account': account }, signal: AbortSignal.timeout(timeout) });
   signedOut = res.status === 401;
   if (!res.ok) throw new Error(String(res.status));
   return res.json();

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { authClient, forgetAccount, isOwner, type Account } from '../lib/auth-client.ts';
+import { useQuery } from '@tanstack/react-query';
+import { authClient, forgetAccount, googleProblem, providers, type Account } from '../lib/auth-client.ts';
 import { device } from '../lib/client.ts';
 import { SECTIONS, partName, partNote } from '../lib/parts.ts';
 import { currentFocus, type Focus } from '../lib/progress.ts';
@@ -12,7 +12,7 @@ import { Checkbox } from './ui/checkbox.tsx';
 import { Field } from './ui/input.tsx';
 
 export function Settings({ account }: { account: Account }) {
-  return <div className="mx-auto max-w-2xl space-y-4"><FocusParts />{isOwner(account) && <People account={account} />}<Password /><SignOut account={account} /></div>;
+  return <div className="mx-auto max-w-2xl space-y-4"><FocusParts /><SignIn /><SignOut account={account} /></div>;
 }
 
 const saveFocus = (focus: Focus) => record({ id: `settings-${crypto.randomUUID()}`, t: Date.now(), type: 'settings', device: device(), attempt: 'settings', ...focus });
@@ -51,6 +51,27 @@ function useAction() {
 }
 const valuesOf = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); return { form: e.currentTarget, values: Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string> }; };
 
+/** Ways to sign in: change the password if there is one, connect Google if the server offers it. */
+function SignIn() {
+  const { data } = useQuery({ queryKey: ['sign-in'], queryFn: async () => {
+    const [{ google }, { data: linked }] = await Promise.all([providers(), authClient.listAccounts()]);
+    return { google, linked: linked?.map((a) => a.providerId) ?? [] };
+  } });
+  const [problem] = useState(googleProblem);
+  if (!data) return null;
+  return (
+    <>
+      {data.google && (
+        <Card>
+          <CardTitle>Google</CardTitle>
+          {data.linked.includes('google') ? <p>Đã nối. Bạn đăng nhập được bằng Google.</p> : <Button variant="outline" data-link-google onClick={() => void authClient.linkSocial({ provider: 'google', callbackURL: '/', errorCallbackURL: '/' })}>Nối tài khoản Google</Button>}
+          {problem && <p role="alert" className="mt-3 text-bad">{problem}</p>}
+        </Card>
+      )}
+      {data.linked.includes('credential') && <Password />}
+    </>
+  );
+}
 function Password() {
   const { busy, run, note } = useAction();
   const save = async (e: FormEvent<HTMLFormElement>) => {
@@ -87,44 +108,6 @@ function SignOut({ account }: { account: Account }) {
       <p className="mb-3">{account.name}, {account.email}</p>
       <Button variant="outline" data-sign-out disabled={state === 'busy'} onClick={() => void signOut()}>Đăng xuất</Button>
       {state === 'unsent' && <p role="alert" className="mt-3 text-bad">Chưa đăng xuất được, vì còn bài chưa gửi lên máy chủ. Kiểm tra mạng rồi thử lại.</p>}
-    </Card>
-  );
-}
-
-function People({ account }: { account: Account }) {
-  const client = useQueryClient(), adding = useAction(), changing = useAction(), [resetting, setResetting] = useState<string>();
-  const { data, isError } = useQuery({ queryKey: ['people'], queryFn: async () => { const res = await authClient.admin.listUsers({ query: { limit: 100, sortBy: 'createdAt' } }); if (res.error) throw new Error(res.error.message); return res.data.users; } });
-  const refresh = () => client.invalidateQueries({ queryKey: ['people'] });
-  const add = async (e: FormEvent<HTMLFormElement>) => {
-    const { form, values } = valuesOf(e);
-    if (await adding.run(() => authClient.admin.createUser({ name: values.name, email: values.email, password: values.password, role: 'user' }), 'Đã tạo tài khoản. Gửi email và mật khẩu này cho người đó.', 'Chưa tạo được. Email này có thể đã có tài khoản.')) { form.reset(); await refresh(); }
-  };
-  const reset = async (e: FormEvent<HTMLFormElement>, userId: string) => {
-    const { values } = valuesOf(e);
-    if (await changing.run(() => authClient.admin.setUserPassword({ userId, newPassword: values.password }), 'Đã đặt mật khẩu mới.', 'Chưa đặt được mật khẩu.')) setResetting(undefined);
-  };
-  const lock = async (userId: string, locked: boolean) => { if (await changing.run(() => (locked ? authClient.admin.unbanUser({ userId }) : authClient.admin.banUser({ userId })), locked ? 'Đã mở khóa.' : 'Đã khóa tài khoản.', 'Chưa đổi được.')) await refresh(); };
-  return (
-    <Card data-people>
-      <CardTitle>Mọi người</CardTitle>
-      {isError && <p className="text-bad">Không tải được danh sách. Kiểm tra mạng rồi mở lại trang này.</p>}
-      <ul className="divide-y">
-        {data?.map((u) => (
-          <li key={u.id} className="space-y-2 py-3">
-            <p>{u.name}, {u.email}{u.banned && <span className="ml-2 text-bad">Đang khóa</span>}</p>
-            {u.id !== account.id && <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setResetting(resetting === u.id ? undefined : u.id)}>Đặt lại mật khẩu</Button><Button variant="outline" disabled={changing.busy} onClick={() => void lock(u.id, Boolean(u.banned))}>{u.banned ? 'Mở khóa' : 'Khóa'}</Button></div>}
-            {resetting === u.id && <form className="space-y-3" onSubmit={(e) => void reset(e, u.id)}><Field label="Mật khẩu mới, từ 8 ký tự" name="password" type="text" autoComplete="off" minLength={8} maxLength={128} required /><Button type="submit" disabled={changing.busy}>Lưu mật khẩu</Button></form>}
-          </li>
-        ))}
-      </ul>
-      {changing.note}
-      <h3 className="mt-4 mb-2 font-semibold">Thêm người</h3>
-      <form className="space-y-3" onSubmit={(e) => void add(e)}>
-        <Field label="Tên" name="name" autoComplete="off" maxLength={80} required />
-        <Field label="Email" name="email" type="email" autoComplete="off" required />
-        <Field label="Mật khẩu, từ 8 ký tự" name="password" type="text" autoComplete="off" minLength={8} maxLength={128} required />
-        <Button type="submit" disabled={adding.busy}>Tạo tài khoản</Button>{adding.note}
-      </form>
     </Card>
   );
 }
