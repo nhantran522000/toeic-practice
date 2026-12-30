@@ -55,14 +55,14 @@ export function Home({ index, listening, onListen, onRun, onPractise, onFind, on
   );
 }
 
-const LISTEN_NAMES = { 1: 'nghe và xem tranh', 2: 'nghe câu hỏi, chọn câu đáp' };
+const LISTEN_NAMES = { 1: 'nghe và xem tranh', 2: 'nghe câu hỏi, chọn câu đáp', 3: 'nghe hội thoại, trả lời 3 câu', 4: 'nghe bài nói, trả lời 3 câu' };
 
 function ListenTask({ tests, events, onListen }: { tests: ListenTest[]; events: LogEvent[]; onListen: Props['onListen'] }) {
   const round = useMemo(() => nextRound(tests, events), [tests, events]);
   if (!round) return null;
   return (
     <button className="task" data-listen onClick={() => onListen(round)}>
-      <span><b>Nghe {round.questions.length} câu</b><span className="dim small">{round.test.title}, Part {round.part}: {LISTEN_NAMES[round.part]}. Khoảng 3 phút</span></span><span className="arrow">›</span>
+      <span><b>{'talk' in round ? 'Nghe 1 đoạn' : `Nghe ${round.questions.length} câu`}</b><span className="dim small">{round.test.title}, Part {round.part}: {LISTEN_NAMES[round.part]}. Khoảng 3 phút</span></span><span className="arrow">›</span>
     </button>
   );
 }

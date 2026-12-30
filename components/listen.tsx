@@ -1,16 +1,16 @@
 // Listening, Parts 1 and 2: play, choose, then read what was said.
 import { useRef, useState } from 'react';
 import { LETTERS, device } from '../lib/client.ts';
-import { listenTips, type Round } from '../lib/listening.ts';
+import { listenTips, type Round, type ShortRound } from '../lib/listening.ts';
 import { record } from '../lib/store.ts';
 import type { ListenQuestion } from '../lib/types.ts';
 import { Frame, Notice } from './frame.tsx';
 import { useKeys, useScrollTop, useStopwatch } from './hooks.ts';
 import { English } from './text.tsx';
 
-const SLOW = 0.75;
+export const SLOW = 0.75;
 
-export function Listen({ round, onHome, onListen, next }: { round: Round; onHome: () => void; onListen: (round: Round) => void; next: () => Round | null }) {
+export function Listen({ round, onHome, onListen, next }: { round: ShortRound; onHome: () => void; onListen: (round: Round) => void; next: () => Round | null }) {
   const { test, part, questions, again } = round, audio = useRef<HTMLAudioElement>(null), timer = useStopwatch(), [attempt] = useState(() => crypto.randomUUID());
   const [at, setAt] = useState(0), [choice, setChoice] = useState<number>(), [read, setRead] = useState(false), [plays, setPlays] = useState(0), [playing, setPlaying] = useState(false), [failed, setFailed] = useState(false), [slow, setSlow] = useState(false), [missed, setMissed] = useState<ListenQuestion[]>([]);
   const q = questions[at], answered = choice !== undefined, url = (file: string) => `/media/${test.id}/${file}`;
@@ -79,7 +79,7 @@ export function Listen({ round, onHome, onListen, next }: { round: Round; onHome
   );
 }
 
-function Finished({ round, missed, onHome, onListen, next }: { round: Round; missed: ListenQuestion[]; onHome: () => void; onListen: (round: Round) => void; next: () => Round | null }) {
+function Finished({ round, missed, onHome, onListen, next }: { round: ShortRound; missed: ListenQuestion[]; onHome: () => void; onListen: (round: Round) => void; next: () => Round | null }) {
   useScrollTop();
   const total = round.questions.length, following = next();
   return (

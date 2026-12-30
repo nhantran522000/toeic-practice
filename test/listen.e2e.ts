@@ -14,7 +14,12 @@ frame.set([0xff, 0xfb, 0x10, 0xc4]); // one silent MP3 frame, 26 ms
 const listening: ListenTest[] = [{ id: firstTest.id, title: firstTest.title, questions: Array.from({ length: 14 }, (_, i) => ({
   n: i + 1, part: i < 6 ? 1 : 2, answer: i % 3, audio: `${i + 1}.mp3`, ...(i < 6 ? { image: `${i + 1}.png` } : { question: 'When does the shop open on Monday?' }),
   lines: ['At nine in the morning.', 'Yes, it is open.', 'A shop is being painted.', 'On the corner.'].slice(0, i < 6 ? 4 : 3),
+})), talks: [32, 35].map((n) => ({
+  part: 3, audio: `${n}.mp3`, ...(n === 35 && { image: `${n}.png` }), lines: [[0, 1.5, 'Hi, is the shop open today?'], [1.5, 2.2, 'Yes, until nine this evening.']],
+  questions: [n, n + 1, n + 2].map((k) => ({ n: k, text: 'When does the shop close?', options: ['At six', 'At seven', 'At eight', 'At nine'], answer: 3, line: 1 })),
 })) }];
+for (const n of [32, 35]) fs.writeFileSync(path.join(media, `${n}.mp3`), Buffer.concat(Array(400).fill(frame)));
+fs.copyFileSync(path.join(import.meta.dirname, '../public/icon-512.png'), path.join(media, '35.png'));
 for (const q of listening[0].questions) {
   if (q.n !== 5) fs.writeFileSync(path.join(media, q.audio), Buffer.concat(Array(400).fill(frame)));
   if (q.image) fs.copyFileSync(path.join(import.meta.dirname, '../public/icon-512.png'), path.join(media, q.image));
@@ -82,4 +87,29 @@ await page.click(`[data-test="${firstTest.id}"]`);
 await fits(page, 'a test with five parts');
 await shot(page, 'listen-list-phone');
 done('scores and the next round follow to another device');
+
+await page.click('[data-listen-part="3"]');
+await page.waitForSelector('.talk-question');
+for (const n of [32, 33, 34]) await page.click(`[data-question="${n}"] [data-option="1"]`);
+assert.equal(await page.locator('[data-check]').count(), 0, 'listen before checking');
+await fits(page, 'questions before listening');
+await page.click('[data-play]');
+await playing();
+await page.click('[data-play]');
+await until(() => page.evaluate(() => document.querySelector('audio')!.paused), 'pause');
+await page.click('[data-back]');
+for (const [n, option] of [[32, 0], [33, 3], [34, 3]]) await page.click(`[data-question="${n}"] [data-option="${option}"]`);
+await shot(page, 'talk-questions');
+await page.click('[data-check]');
+assert.match((await page.textContent('.notice'))!, /Đúng 2\/3/);
+await page.click('.transcript [data-line="1"]');
+await until(() => page.evaluate(() => { const a = document.querySelector('audio')!; return a.paused && a.currentTime >= 2.2 && a.currentTime < 3; }), 'one sentence is played, then it stops');
+await fits(page, 'talk answers');
+await shot(page, 'talk-answers');
+await page.click('[data-next]');
+await page.waitForSelector('[data-question="35"]');
+assert.equal(await page.locator('.photo.graphic').count(), 1);
+await until(async () => (await heard()).filter((e) => e.part === 3).length === 3, 'talk answers sent');
+assert.deepEqual((await heard()).filter((e) => e.part === 3).map((e) => [e.question, e.correct, e.plays]), [32, 33, 34].map((n) => [`${firstTest.id}-${n}`, n !== 32, 1]));
+done('a talk: three questions, one answer each, and a transcript that plays line by line');
 await app.finish();

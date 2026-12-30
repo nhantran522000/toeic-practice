@@ -49,10 +49,14 @@ export interface WordEvent extends BaseEvent { type: 'word'; word: string; sente
 export interface PlayEvent extends BaseEvent { type: 'play'; game: 'match' | 'duel'; item: string; firstTry: boolean; seconds: number; choices?: number }
 /** A finished round of a game. */
 export interface RoundEvent extends BaseEvent { type: 'round'; game: PlayEvent['game'] }
-export type ListenPart = 1 | 2;
+export type ListenPart = 1 | 2 | 3 | 4;
 /** `lines` are what the recording says for each option; Part 2 also has the spoken `question`. */
-export interface ListenQuestion { n: number; part: ListenPart; answer: number; audio: string; image?: string; question?: string; lines: string[] }
-export interface ListenTest { id: string; title: string; questions: ListenQuestion[] }
+export interface ListenQuestion { n: number; part: 1 | 2; answer: number; audio: string; image?: string; question?: string; lines: string[] }
+/** `line`: index of the sentence that gives the answer, when it is known. */
+export interface TalkQuestion { n: number; text: string; options: string[]; answer: number; line?: number }
+/** A conversation or talk of Parts 3 and 4. `lines` are its sentences as [start, end, text], in seconds. */
+export interface Talk { part: 3 | 4; audio: string; image?: string; lines: [number, number, string][]; questions: TalkQuestion[] }
+export interface ListenTest { id: string; title: string; questions: ListenQuestion[]; talks: Talk[] }
 /** `read`: the text was shown before answering. `again`: heard before, so it does not count. */
 export interface ListenEvent extends BaseEvent {
   type: 'listen'; question: string; part: ListenPart; choice: number; correct: boolean; seconds: number; plays: number; read: boolean; again?: boolean;

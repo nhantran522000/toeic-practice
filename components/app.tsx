@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { loadListening } from '../lib/client.ts';
-import { nextRound, type Round } from '../lib/listening.ts';
+import { firstAnswers, nextRound, roundFor, type Round } from '../lib/listening.ts';
 import type { DailyPlan } from '../lib/rules.ts';
 import { allEvents, openStore, scheduleSync, sync } from '../lib/store.ts';
 import type { ListenTest, TestEntry } from '../lib/types.ts';
@@ -11,6 +11,7 @@ import { LoadError, Loading, WithTest } from './frame.tsx';
 import { Games, type Game } from './games.tsx';
 import { WordLookup } from './lookup.tsx';
 import { Listen } from './listen.tsx';
+import { TalkScreen } from './talk.tsx';
 import { Home, type Run } from './home.tsx';
 import { Results } from './results.tsx';
 import { RetrySession, SimilarSession } from './review.tsx';
@@ -78,7 +79,11 @@ export function App() {
     case 'similar': return <SimilarSession index={index} rounds={screen.rounds} onHome={goHome} />;
     case 'find': return <FindEvidence index={index} onHome={goHome} />;
     case 'game': return <Games game={screen.game} index={index} onHome={goHome} />;
-    case 'listen': return <Listen key={screen.id} round={screen.round} onHome={goHome} onListen={listen} next={() => nextRound(listening, allEvents())} />;
+    case 'listen': {
+      const { round } = screen;
+      if ('talk' in round) return <TalkScreen key={screen.id} round={round} onHome={goHome} onNext={() => listen(roundFor(round.test, round.part, firstAnswers(allEvents())))} />;
+      return <Listen key={screen.id} round={round} onHome={goHome} onListen={listen} next={() => nextRound(listening, allEvents())} />;
+    }
     case 'words': return <WarmUp onHome={goHome} />;
     case 'retry': return <RetrySession questions={screen.questions} onHome={goHome} />;
     case 'results': return <Results attempt={screen.attempt} onHome={goHome} onRetry={(questions) => setScreen({ name: 'retry', questions })} />;

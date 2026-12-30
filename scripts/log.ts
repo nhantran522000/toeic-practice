@@ -63,7 +63,7 @@ export function summarise(events: LogEvent[], loadTest: (id: string) => Test, da
   const heard = since.filter((e) => e.type === 'listen'), rightOf = (list: typeof heard) => `${list.filter((e) => e.correct).length}/${list.length}`;
   if (heard.length) {
     lines.push(`\n# Listening, last ${days} days: right/answered`);
-    for (const part of [1, 2] as const) {
+    for (const part of [1, 2, 3, 4] as const) {
       const all = heard.filter((e) => e.part === part), first = all.filter((e) => !e.again);
       if (all.length) lines.push(`Part ${part}: by ear ${rightOf(first.filter((e) => !e.read))}, with the text shown ${rightOf(first.filter((e) => e.read))}, heard again ${rightOf(all.filter((e) => e.again))}. Played ${(all.reduce((sum, e) => sum + e.plays, 0) / all.length).toFixed(1)}x per question. Missed: ${tally(first.flatMap((e) => (e.correct ? [] : e.question)))}`);
     }
