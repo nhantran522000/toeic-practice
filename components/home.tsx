@@ -28,7 +28,7 @@ export function Home({ index, listening, onListen, onRun, onPractise, onFind, on
   const [openTest, setOpenTest] = useState<string | null>(null), heard = useMemo(() => firstAnswers(store.events), [store.events]);
   useScrollTop();
   const mastered = Object.values(progress.tests).filter((t) => t.mastered).length;
-  const collections = Object.entries(Object.groupBy(index, (t) => t.title.replace(/ Test \d+$/, '')));
+  const collections = Object.entries(Object.groupBy(allTests(index, listening), (t) => t.title.replace(/ Test \d+$/, '')));
   const titleOf = (id: string) => index.find((t) => t.id === id)?.title ?? id;
 
   return (
@@ -55,6 +55,8 @@ export function Home({ index, listening, onListen, onRun, onPractise, onFind, on
   );
 }
 
+/** Some tests only have listening so far. The listening file lists every test in order. */
+const allTests = (index: TestEntry[], listening: ListenTest[]): TestEntry[] => listening.length ? [...listening.map(({ id, title }) => index.find((t) => t.id === id) ?? { id, title, counts: { 5: 0, 6: 0, 7: 0 } }), ...index.filter((t) => !listening.some((l) => l.id === t.id))] : index;
 const LISTEN_NAMES = { 1: 'nghe và xem tranh', 2: 'nghe câu hỏi, chọn câu đáp', 3: 'nghe hội thoại, trả lời 3 câu', 4: 'nghe bài nói, trả lời 3 câu' };
 
 function ListenTask({ tests, events, onListen }: { tests: ListenTest[]; events: LogEvent[]; onListen: Props['onListen'] }) {
@@ -123,7 +125,7 @@ function TestRow({ open, onToggle, ...row }: RowProps & { open: boolean; onToggl
             const { done, correct, total } = listenScore(recordings, p, heard);
             return <span key={p} className={!done ? '' : correct === total ? 'perfect' : 'filled'}>{done ? `${correct}/${done}` : `P${p}`}</span>;
           })}
-          {PARTS.map((p) => {
+          {PARTS.filter((p) => test.counts[p]).map((p) => {
             const score = state?.parts[p];
             return <span key={p} className={!score ? '' : score.correct === score.total ? 'perfect' : 'filled'}>{score ? `${score.correct}/${score.total}` : `P${p}`}</span>;
           })}
@@ -141,12 +143,8 @@ const MODES: Record<ModeName, { name: string; note: string }> = {
   exam: { name: 'Thi thử', note: 'Có đồng hồ, nộp bài xong mới biết đúng sai.' },
 };
 
-function Parts({ test, recordings, heard, onListen, progress, onRun, onResults }: RowProps) {
-  const [mode, setMode] = useState(() => settings.mode), [coloring, setColoring] = useState(() => settings.coloring);
-  const learning = new Set(Object.entries(progress.openMisses).filter(([id]) => splitId(id)[0] === test.id).map(([, skill]) => skill)).size;
-  const start = (part: Part | 'all') => onRun({ attempt: crypto.randomUUID(), test: test.id, part, answers: {}, times: {}, position: 0, ...(mode !== 'exam' && { style: mode }) });
-  const choose = (next: ModeName) => { settings.saveMode(next); setMode(next); };
-
+function Parts(props: RowProps) {
+  const { test, recordings, heard, onListen } = props, canRead = PARTS.some((p) => test.counts[p]);
   return (
     <div className="parts">
       {recordings && <h3>Nghe</h3>}
@@ -159,6 +157,19 @@ function Parts({ test, recordings, heard, onListen, progress, onRun, onResults }
           </div>
         );
       })}
+      {canRead ? <ReadingParts {...props} /> : <p className="dim small">Đề này mới có phần Nghe.</p>}
+    </div>
+  );
+}
+
+function ReadingParts({ test, recordings, progress, onRun, onResults }: RowProps) {
+  const [mode, setMode] = useState(() => settings.mode), [coloring, setColoring] = useState(() => settings.coloring);
+  const learning = new Set(Object.entries(progress.openMisses).filter(([id]) => splitId(id)[0] === test.id).map(([, skill]) => skill)).size;
+  const start = (part: Part | 'all') => onRun({ attempt: crypto.randomUUID(), test: test.id, part, answers: {}, times: {}, position: 0, ...(mode !== 'exam' && { style: mode }) });
+  const choose = (next: ModeName) => { settings.saveMode(next); setMode(next); };
+
+  return (
+    <>
       {recordings && <h3>Đọc</h3>}
       <div className="switch">{(Object.keys(MODES) as ModeName[]).map((m) => <button key={m} data-mode={m} aria-pressed={m === mode} onClick={() => choose(m)}>{MODES[m].name}</button>)}</div>
       <p className="dim small">{MODES[mode].note}</p>
@@ -175,7 +186,7 @@ function Parts({ test, recordings, heard, onListen, progress, onRun, onResults }
         );
       })}
       {mode === 'exam' && <div className="row"><div><b>Cả đề</b> <span className="dim small">75 phút</span></div><button className="btn" data-start="all" onClick={() => start('all')}>Làm</button></div>}
-    </div>
+    </>
   );
 }
 

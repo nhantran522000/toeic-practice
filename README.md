@@ -39,7 +39,7 @@ The repository includes one short sample test. To use your own, create `tests-da
 - `words.json` (optional): `{ "budget": ["n · ngân sách"] }`, the dictionary for word lookups, keyed by lower-case word.
 - `index.json`: `[{ id, title, counts: { "5": 30, "6": 16, "7": 54 } }]`. Titles ending in `Test <n>` are grouped by what comes before it.
 - `<id>.json`: `{ id, title, groups: [{ part, passage, questions }] }`
-- `listening.json` (optional): `[{ id, title, questions, talks }]`. For Parts 1 and 2, `questions` holds `{ n, part, answer, audio, image, question, lines }`, where `lines` are the spoken options and `question` the spoken question of Part 2. For Parts 3 and 4, `talks` holds `{ part, audio, image, lines: [[start, end, text]], questions: [{ n, text, options, answer, line }] }`, with times in seconds and `line` the index of the sentence that gives the answer, if known. Recordings and pictures are in `media/<id>/`, named `<n>.mp3`, `<n>.jpg` or `<n>.png`.
+- `listening.json` (optional; may include tests that are not in `index.json`): `[{ id, title, questions, talks }]`. For Parts 1 and 2, `questions` holds `{ n, part, answer, audio, image, question, lines }`, where `lines` are the spoken options and `question` the spoken question of Part 2. For Parts 3 and 4, `talks` holds `{ part, audio, image, lines: [[start, end, text]], questions: [{ n, text, options, answer, line }] }`, with times in seconds and `line` the index of the sentence that gives the answer, if known. Recordings and pictures are in `media/<id>/`, named `<n>.mp3`, `<n>.jpg` or `<n>.png`.
 
 Each Reading question has:
 

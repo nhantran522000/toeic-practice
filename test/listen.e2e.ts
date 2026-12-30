@@ -18,6 +18,7 @@ const listening: ListenTest[] = [{ id: firstTest.id, title: firstTest.title, que
   part: 3, audio: `${n}.mp3`, ...(n === 35 && { image: `${n}.png` }), lines: [[0, 1.5, 'Hi, is the shop open today?'], [1.5, 2.2, 'Yes, until nine this evening.']],
   questions: [n, n + 1, n + 2].map((k) => ({ n: k, text: 'When does the shop close?', options: ['At six', 'At seven', 'At eight', 'At nine'], answer: 3, line: 1 })),
 })) }];
+listening.push({ ...listening[0], id: 'other-test1', title: 'Other Test 1' }); // has no reading parts
 for (const n of [32, 35]) fs.writeFileSync(path.join(media, `${n}.mp3`), Buffer.concat(Array(400).fill(frame)));
 fs.copyFileSync(path.join(import.meta.dirname, '../public/icon-512.png'), path.join(media, '35.png'));
 for (const q of listening[0].questions) {
@@ -80,6 +81,10 @@ await until(async () => /Nghe 7 câu/.test((await desktop.textContent('[data-lis
 await desktop.click(`[data-test="${firstTest.id}"]`);
 assert.match((await desktop.textContent('.parts'))!, /đã nghe 6, đúng 5.*Nghe lại câu sai/);
 await shot(desktop, 'listen-list');
+await desktop.click('[data-test="other-test1"]');
+assert.match((await desktop.textContent('.parts'))!, /Part 4.*mới có phần Nghe/);
+assert.equal(await desktop.locator('[data-start]').count(), 0);
+await desktop.click(`[data-test="${firstTest.id}"]`);
 await desktop.click('[data-listen-part="2"]');
 await desktop.waitForSelector('[data-play]');
 await page.waitForSelector('[data-listen]');
