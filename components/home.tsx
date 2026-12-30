@@ -28,12 +28,12 @@ export function Home({ index, listening, onListen, onRun, onPractise, onFind, on
   const [openTest, setOpenTest] = useState<string | null>(null), heard = useMemo(() => firstAnswers(store.events), [store.events]);
   useScrollTop();
   const mastered = Object.values(progress.tests).filter((t) => t.mastered).length;
-  const collections = Object.entries(Object.groupBy(allTests(index, listening), (t) => t.title.replace(/ Test \d+$/, '')));
+  const tests = allTests(index, listening), collections = Object.entries(Object.groupBy(tests, (t) => t.title.replace(/ Test \d+$/, '')));
   const titleOf = (id: string) => index.find((t) => t.id === id)?.title ?? id;
 
   return (
     <div className="page">
-      <div className="row between"><h1>Luyện đề</h1><span className="dim small num">{mastered}/{index.length} đề đã thạo</span></div>
+      <div className="row between"><h1>Luyện đề</h1><span className="dim small num">{tests.length} đề · đã thạo {mastered}</span></div>
       <Play events={store.events} onGame={onGame} />
       <ListenTask tests={listening} events={store.events} onListen={onListen} />
       <Practice progress={progress} events={store.events} onPractise={onPractise} onFind={onFind} onWords={onWords} />
