@@ -78,9 +78,9 @@ function Desk({ run, onLeave, onSubmit }: { run: Run; onLeave: () => void; onSub
         <Button variant="soft" data-leave onClick={onLeave}>Thoát</Button>
       </header>
       <div className="relative flex items-center justify-between gap-2 border-b px-4 py-1.5 shadow-xs">
-        <p className="text-sm font-semibold tracking-wide text-link">{skillOf(screen.part)}<span className="ml-2 font-normal tracking-normal text-muted-foreground tabular-nums lg:hidden">Câu {first.n}{screen.questions.length > 1 && `-${screen.questions.at(-1)!.n}`}</span></p>
+        <p className="text-sm font-semibold tracking-wide text-link">{skillOf(screen.part)}<span className="ml-2 font-normal tracking-normal whitespace-nowrap text-muted-foreground tabular-nums max-[359px]:hidden lg:hidden">Câu {first.n}{screen.questions.length > 1 && `-${screen.questions.at(-1)!.n}`}</span></p>
         <div className="flex items-center gap-3">
-          {run.mode === 'exam' && <p data-clock className={cn('flex items-center gap-1.5 font-semibold tabular-nums', left < 0 ? 'text-bad' : 'text-link')} role="timer"><Clock className="size-4" />{clock(left)}</p>}
+          {run.mode === 'exam' && <p data-clock className={cn('flex items-center gap-1.5 font-semibold whitespace-nowrap tabular-nums', left < 0 ? 'text-bad' : 'text-link')} role="timer"><Clock className="size-4" />{clock(left)}</p>}
           <Button data-submit onClick={() => setAsking(true)}>Nộp bài</Button>
         </div>
         <div className="absolute bottom-0 left-0 h-0.5 bg-primary" style={{ width: `${(100 * (at + 1)) / run.screens.length}%` }} />
@@ -130,7 +130,7 @@ function Picture({ src }: { src: string }) {
   const [failed, setFailed] = useState(0);
   if (failed % 2) return <div className="space-y-2"><p className="text-bad">Không tải được hình. Kiểm tra mạng rồi thử lại.</p><Button variant="outline" onClick={() => setFailed(failed + 1)}>Thử lại</Button></div>;
   // eslint-disable-next-line @next/next/no-img-element -- pictures come from the question bank, with unknown sizes
-  return <img src={src} alt="Hình của câu hỏi" className="max-h-[60dvh] max-w-full rounded-md bg-white" onError={() => setFailed(failed + 1)} />;
+  return <img src={src} alt="Hình của câu hỏi" className="max-lg:max-h-[38dvh] max-h-[60dvh] max-w-full rounded-md bg-white" onError={() => setFailed(failed + 1)} />;
 }
 
 function QuestionGrid({ screens, current, onJump }: { screens: Screen[]; current: Screen; onJump: (id: string) => void }) {
