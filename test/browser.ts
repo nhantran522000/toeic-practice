@@ -39,11 +39,11 @@ export const done = (text: string) => console.log('ok', text);
 
 const freePort = () => new Promise<number>((resolve) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address() as net.AddressInfo; s.close(() => resolve(port)); }); });
 
-export async function setUp({ appDir = build } = {}) {
+export async function setUp({ appDir = build, bank = testsDir } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-')), port = await freePort(), url = `http://localhost:${port}/`, errors: string[] = [];
   let server: ChildProcess;
   const start = async (db = 'log') => {
-    server = spawn(process.execPath, [path.join(appDir, 'server.js')], { env: { ...process.env, PORT: String(port), HOSTNAME: '127.0.0.1', DATA_DIR: path.join(dir, db), TESTS_DIR: testsDir }, stdio: ['ignore', 'ignore', 'inherit'] });
+    server = spawn(process.execPath, [path.join(appDir, 'server.js')], { env: { ...process.env, PORT: String(port), HOSTNAME: '127.0.0.1', DATA_DIR: path.join(dir, db), TESTS_DIR: bank }, stdio: ['ignore', 'ignore', 'inherit'] });
     await until(() => fetch(`${url}api/events`).then((r) => r.ok, () => false), 'server start');
   };
   const stop = () => new Promise<void>((resolve) => { server.once('exit', () => resolve()); server.kill('SIGKILL'); });

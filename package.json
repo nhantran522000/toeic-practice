@@ -12,7 +12,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint .",
     "test": "node --test test/*.test.ts",
-    "e2e": "node test/exam.e2e.ts && node test/steps.e2e.ts && node test/update.e2e.ts",
+    "e2e": "node test/exam.e2e.ts && node test/steps.e2e.ts && node test/listen.e2e.ts && node test/update.e2e.ts",
     "log": "node scripts/log.ts"
   },
   "dependencies": {

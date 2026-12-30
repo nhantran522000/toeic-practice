@@ -23,7 +23,7 @@ const hash = (files: [string, string][]) => files.reduce((h, [url, file]) => h.u
 export function serviceWorkerSource(root: string): string {
   const shell = [...listFiles(path.join(root, '.next/static'), '/_next/static/'), ...listFiles(path.join(root, 'public'), '/')];
   return `const SHELL = ${JSON.stringify(['/', ...shell.map(([url]) => url)])};
-const SHELL_CACHE = 'shell-${hash(shell)}', TESTS_CACHE = 'tests-${hash(listFiles(testsDir(root), '/tests/'))}';
+const SHELL_CACHE = 'shell-${hash(shell)}', TESTS_CACHE = 'tests-${hash(listFiles(testsDir(root), '/tests/').filter(([url]) => url.endsWith('.json')))}';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(SHELL_CACHE)
@@ -40,7 +40,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event, url = new URL(request.url);
-  if (request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
+  if (request.method !== 'GET' || url.origin !== location.origin || /^\\/(api|media)\\//.test(url.pathname)) return;
   event.respondWith((async () => {
     const isTest = url.pathname.startsWith('/tests/');
     const cache = await caches.open(isTest ? TESTS_CACHE : SHELL_CACHE), key = request.mode === 'navigate' ? '/' : url.pathname;

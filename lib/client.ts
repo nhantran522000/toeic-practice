@@ -4,7 +4,7 @@ import { splitId } from './rules.ts';
 import { allEvents } from './store.ts';
 import { pickVoice } from './voice.ts';
 import type { Dictionary } from './words.ts';
-import type { AnswerEvent, Color, Group, Part, Question, Style, Test, TestEntry } from './types.ts';
+import type { AnswerEvent, Color, Group, ListenTest, Part, Question, Style, Test, TestEntry } from './types.ts';
 
 export const PARTS: Part[] = [5, 6, 7];
 export const PART_NAMES: Record<Part | 'all', string> = { 5: 'Part 5', 6: 'Part 6', 7: 'Part 7', all: 'Cả đề' };
@@ -21,6 +21,8 @@ export function device(): string {
 export const settings = {
   get mode(): Style | 'exam' { return localStorage.mode ?? 'steps'; },
   saveMode(mode: Style | 'exam') { localStorage.mode = mode; },
+  get list(): 'read' | 'listen' { return localStorage.list ?? 'read'; },
+  set list(list: 'read' | 'listen') { localStorage.list = list; },
   get coloring() { return localStorage.coloring !== '0'; },
   set coloring(on: boolean) { localStorage.coloring = on ? '1' : '0'; },
 };
@@ -46,6 +48,8 @@ export function loadTest(id: string): Promise<Test> {
   }
   return test;
 }
+/** Listening is optional: a question bank without it has no listening section. */
+export const loadListening = (): Promise<ListenTest[]> => fetch('/tests/listening.json').then((res) => (res.ok ? res.json() : []), () => []);
 let words: Promise<Dictionary> | undefined;
 /** The dictionary is optional: without one, every lookup simply finds nothing. */
 export function loadWords(): Promise<Dictionary> {

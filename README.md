@@ -1,6 +1,6 @@
 # TOEIC Practice
 
-An installable web app for practising TOEIC Reading (Parts 5, 6 and 7) until every question you have missed is mastered. The interface is in Vietnamese.
+An installable web app for practising TOEIC Reading (Parts 5, 6 and 7) and Listening (Parts 1 and 2) until every question you have missed is mastered. The interface is in Vietnamese.
 
 ## What it does
 
@@ -12,6 +12,7 @@ An installable web app for practising TOEIC Reading (Parts 5, 6 and 7) until eve
 - **Games:** short untimed rounds made from the question bank: matching words with meanings, and Part 5 questions with only two choices (three, then four, as the learner improves). Each round uncovers a piece of a picture. Games never count as mastery.
 - **Vocabulary:** outside mock exams, tap a word in the text to see its meaning and hear it; inside answers and tappable text, press "Tra từ" first. Looked-up words return in a short daily warm-up together with recent answers, after 1, 3 and 7 days.
 - **Part 7 in small pieces:** practice shows only the lines around the evidence, with the whole passage one tap away. A separate daily exercise asks only for the sentence that proves the answer, in a short unseen passage that grows slowly after good days.
+- **Listening:** rounds of about six questions that carry on where the last one stopped. Play, choose, then read what was said, with one or two tips; the text can also be shown first. Recordings need a connection.
 - **Offline and multi-device:** answers are kept in the browser and synced when the server is reachable. A test started on one device can be resumed on another.
 - **Learning log:** `npm run log` shows weak question kinds and which step goes wrong.
 
@@ -38,8 +39,9 @@ The repository includes one short sample test. To use your own, create `tests-da
 - `words.json` (optional): `{ "budget": ["n · ngân sách"] }`, the dictionary for word lookups, keyed by lower-case word.
 - `index.json`: `[{ id, title, counts: { "5": 30, "6": 16, "7": 54 } }]`. Titles ending in `Test <n>` are grouped by what comes before it.
 - `<id>.json`: `{ id, title, groups: [{ part, passage, questions }] }`
+- `listening.json` (optional): `[{ id, title, questions: [{ n, part, answer, audio, image, question, lines }] }]`. `lines` are the spoken options, `question` the spoken question of Part 2. Recordings and Part 1 pictures are in `media/<id>/`, named `<n>.mp3`, `<n>.jpg` or `<n>.png`.
 
-Each question has:
+Each Reading question has:
 
 | Field | Meaning |
 | --- | --- |
@@ -60,10 +62,12 @@ The app is one static page that runs entirely in the browser, because it has to 
 | --- | --- |
 | `app/api/events` | Read and append events |
 | `app/tests/[file]`, `app/sw.js` | Question bank, and a service worker that lists the files of the current build |
-| `components/` | Screens: `home`, `exam`, `steps`, `review`, `find`, `warm-up`, `games`, `results` |
+| `app/media/[test]/[file]` | Recordings and pictures, with range requests for Safari |
+| `components/` | Screens: `listen`, `home`, `exam`, `steps`, `review`, `find`, `warm-up`, `games`, `results` |
 | `lib/rules.ts`, `lib/grading.ts` | Practice schedule and step grading, no DOM |
 | `lib/practice.ts` | Picks fresh questions and cuts passages down to the evidence |
 | `lib/games.ts` | Choice of words and questions for the games |
+| `lib/listening.ts` | Listening rounds, scores and tips |
 | `lib/easy.ts` | The two guide steps of the easiest mode |
 | `lib/voice.ts` | Choice of a natural voice for reading aloud |
 | `lib/words.ts` | Dictionary lookups and the choice of warm-up words |

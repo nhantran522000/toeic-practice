@@ -49,6 +49,14 @@ export interface WordEvent extends BaseEvent { type: 'word'; word: string; sente
 export interface PlayEvent extends BaseEvent { type: 'play'; game: 'match' | 'duel'; item: string; firstTry: boolean; seconds: number; choices?: number }
 /** A finished round of a game. */
 export interface RoundEvent extends BaseEvent { type: 'round'; game: PlayEvent['game'] }
-export type LogEvent = AnswerEvent | SubmitEvent | DraftEvent | LookupEvent | WordEvent | PlayEvent | RoundEvent;
+export type ListenPart = 1 | 2;
+/** `lines` are what the recording says for each option; Part 2 also has the spoken `question`. */
+export interface ListenQuestion { n: number; part: ListenPart; answer: number; audio: string; image?: string; question?: string; lines: string[] }
+export interface ListenTest { id: string; title: string; questions: ListenQuestion[] }
+/** `read`: the text was shown before answering. `again`: heard before, so it does not count. */
+export interface ListenEvent extends BaseEvent {
+  type: 'listen'; question: string; part: ListenPart; choice: number; correct: boolean; seconds: number; plays: number; read: boolean; again?: boolean;
+}
+export type LogEvent = ListenEvent | AnswerEvent | SubmitEvent | DraftEvent | LookupEvent | WordEvent | PlayEvent | RoundEvent;
 export interface EventPage { server: string; events: LogEvent[]; cursor: number; more: boolean }
 export interface AppendResult { server: string; saved: number; rejected: (string | null)[] }

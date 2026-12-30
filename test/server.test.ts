@@ -4,12 +4,13 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { GET as readEvents, POST as saveEvents } from '../app/api/events/route.ts';
+import { GET as readMedia } from '../app/media/[test]/[file]/route.ts';
 import { GET as readTest } from '../app/tests/[file]/route.ts';
 import { openEventLog } from '../lib/event-log.ts';
 import { serviceWorkerSource } from '../lib/service-worker.ts';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'server-')), file = (...parts: string[]) => path.join(dir, ...parts);
-for (const d of ['data/backups', 'tests', 'app/.next/static/chunks', 'app/public']) fs.mkdirSync(file(d), { recursive: true });
+for (const d of ['data/backups', 'tests', 'app/.next/static/chunks', 'app/public', 'tests/media/t']) fs.mkdirSync(file(d), { recursive: true });
 fs.writeFileSync(file('tests/index.json'), '[]');
 fs.writeFileSync(file('secret.json'), '{}');
 fs.writeFileSync(file('data/backups/other.txt'), '');
@@ -39,6 +40,17 @@ test('malformed requests are refused', async () => {
 test('only test files are served', async () => {
   const status = async (name: string) => (await readTest(new Request('http://localhost/'), { params: Promise.resolve({ file: name }) })).status;
   assert.deepEqual(await Promise.all(['index.json', 'none.json', '../secret.json', 'index'].map(status)), [200, 404, 404, 404]);
+});
+test('recordings are served whole or in ranges, and nothing else is', async () => {
+  fs.writeFileSync(file('tests/media/t/1.mp3'), '0123456789');
+  const media = (name: string, range?: string, id = 't') => readMedia(new Request('http://localhost/', { headers: range ? { range } : {} }), { params: Promise.resolve({ test: id, file: name }) });
+  const whole = await media('1.mp3'), text = async (range: string) => { const r = await media('1.mp3', range); return [r.status, await r.text(), r.headers.get('content-range')]; };
+  assert.deepEqual([whole.status, whole.headers.get('content-type'), await whole.text()], [200, 'audio/mpeg', '0123456789']);
+  assert.deepEqual(await text('bytes=0-1'), [206, '01', 'bytes 0-1/10']);
+  assert.deepEqual(await text('bytes=7-'), [206, '789', 'bytes 7-9/10']);
+  assert.deepEqual(await text('bytes=-2'), [206, '89', 'bytes 8-9/10']);
+  assert.deepEqual(await text('bytes=10-'), [416, '', 'bytes */10']);
+  assert.deepEqual(await Promise.all([media('2.mp3'), media('../../index.json'), media('index.json', undefined, '..')].map(async (r) => (await r).status)), [404, 404, 404]);
 });
 test('the service worker lists every file, and changes with any of them', () => {
   const css = file('app/.next/static/chunks/a.css'), source = () => serviceWorkerSource(file('app'));

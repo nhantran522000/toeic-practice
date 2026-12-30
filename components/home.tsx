@@ -4,7 +4,8 @@ import { DAILY_LIMIT, computeProgress, dailyPlan, dayOf, splitId, type DailyPlan
 import type { Snapshot } from '../lib/store.ts';
 import { PIECES, pictureOf, roundsPlayed } from '../lib/games.ts';
 import { WORDS_PER_DAY } from '../lib/words.ts';
-import type { DraftEvent, LogEvent, Part, Style, TestEntry } from '../lib/types.ts';
+import { LISTEN_PARTS, firstAnswers, listenScore, nextRound, roundFor, type Round } from '../lib/listening.ts';
+import type { DraftEvent, ListenTest, LogEvent, Part, Style, TestEntry } from '../lib/types.ts';
 import { GAMES, gameName, type Game } from './games.tsx';
 import { useScrollTop, useStore } from './hooks.ts';
 import { Picture } from './picture.tsx';
@@ -12,6 +13,8 @@ import { Picture } from './picture.tsx';
 export type Run = Pick<DraftEvent, 'attempt' | 'test' | 'part' | 'answers' | 'times' | 'position' | 'flags' | 'style'>;
 interface Props {
   index: TestEntry[];
+  listening: ListenTest[];
+  onListen: (round: Round) => void;
   onRun: (run: Run) => void;
   onPractise: (rounds: DailyPlan['rounds']) => void;
   onFind: () => void;
@@ -20,18 +23,19 @@ interface Props {
   onResults: (attempt: string) => void;
 }
 
-export function Home({ index, onRun, onPractise, onFind, onWords, onGame, onResults }: Props) {
+export function Home({ index, listening, onListen, onRun, onPractise, onFind, onWords, onGame, onResults }: Props) {
   const store = useStore(), progress = useMemo(() => computeProgress(store.events), [store.events]);
-  const [openTest, setOpenTest] = useState<string | null>(null);
+  const [openTest, setOpenTest] = useState<string | null>(null), [list, setList] = useState(() => settings.list);
   useScrollTop();
   const mastered = Object.values(progress.tests).filter((t) => t.mastered).length;
-  const collections = Object.entries(Object.groupBy(index, (t) => t.title.replace(/ Test \d+$/, '')));
+  const listen = listening.length > 0 && list === 'listen';
   const titleOf = (id: string) => index.find((t) => t.id === id)?.title ?? id;
 
   return (
     <div className="page">
       <div className="row between"><h1>Luyện đề</h1><span className="dim small num">{mastered}/{index.length} đề đã thạo</span></div>
       <Play events={store.events} onGame={onGame} />
+      <ListenTask tests={listening} events={store.events} onListen={onListen} />
       <Practice progress={progress} events={store.events} onPractise={onPractise} onFind={onFind} onWords={onWords} />
       {progress.drafts.slice(0, 3).map((d) => (
         <button key={d.attempt} className="task" data-draft={d.attempt} onClick={() => onRun(d)}>
@@ -39,7 +43,9 @@ export function Home({ index, onRun, onPractise, onFind, onWords, onGame, onResu
           <span className="arrow">›</span>
         </button>
       ))}
-      {collections.map(([title, tests = []]) => (
+      {listening.length > 0 && <div className="switch lists">{(['read', 'listen'] as const).map((l) => <button key={l} data-list={l} aria-pressed={l === list} onClick={() => { settings.list = l; setList(l); }}>{l === 'read' ? 'Đề đọc' : 'Đề nghe'}</button>)}</div>}
+      {listen && <ListenList tests={listening} events={store.events} openTest={openTest} onOpen={setOpenTest} onListen={onListen} />}
+      {!listen && collectionsOf(index).map(([title, tests = []]) => (
         <section key={title} className="collection">
           <h2>{title}</h2>
           {tests.map((t) => <TestRow key={t.id} test={t} progress={progress} open={openTest === t.id} onToggle={() => setOpenTest(openTest === t.id ? null : t.id)} onRun={onRun} onResults={onResults} />)}
@@ -49,6 +55,45 @@ export function Home({ index, onRun, onPractise, onFind, onWords, onGame, onResu
       <p className="dim small" id="version">Bản {process.env.NEXT_PUBLIC_BUILT_AT}</p>
     </div>
   );
+}
+
+const collectionsOf = <T extends { title: string }>(tests: T[]) => Object.entries(Object.groupBy(tests, (t) => t.title.replace(/ Test \d+$/, '')));
+const LISTEN_NAMES = { 1: 'nghe và xem tranh', 2: 'nghe câu hỏi, chọn câu đáp' };
+
+function ListenTask({ tests, events, onListen }: { tests: ListenTest[]; events: LogEvent[]; onListen: Props['onListen'] }) {
+  const round = useMemo(() => nextRound(tests, events), [tests, events]);
+  if (!round) return null;
+  return (
+    <button className="task" data-listen onClick={() => onListen(round)}>
+      <span><b>Nghe {round.questions.length} câu</b><span className="dim small">{round.test.title}, Part {round.part}: {LISTEN_NAMES[round.part]}. Khoảng 3 phút</span></span><span className="arrow">›</span>
+    </button>
+  );
+}
+
+function ListenList({ tests, events, openTest, onOpen, onListen }: { tests: ListenTest[]; events: LogEvent[]; openTest: string | null; onOpen: (id: string | null) => void; onListen: Props['onListen'] }) {
+  const answers = useMemo(() => firstAnswers(events), [events]);
+  return collectionsOf(tests).map(([title, list = []]) => (
+    <section key={title} className="collection">
+      <h2>{title}</h2>
+      {list.map((test) => {
+        const scores = LISTEN_PARTS.map((part) => ({ part, ...listenScore(test, part, answers) })), open = openTest === test.id;
+        return (
+          <div key={test.id} className="test">
+            <button data-listen-test={test.id} aria-expanded={open} onClick={() => onOpen(open ? null : test.id)}>
+              <span className="name">{test.title.match(/Test \d+$/)?.[0] ?? test.title}</span>
+              <span className="scores num">{scores.map((s) => <span key={s.part} className={!s.done ? '' : s.correct === s.total ? 'perfect' : 'filled'}>{s.done ? `${s.correct}/${s.done}` : `P${s.part}`}</span>)}</span>
+            </button>
+            {open && <div className="parts">{scores.map((s) => (
+              <div key={s.part} className="row">
+                <div><b>Part {s.part}</b> <span className="dim small num">{s.total} câu{s.done > 0 && ` · đã nghe ${s.done}, đúng ${s.correct}`}</span></div>
+                <button className="btn" data-listen-part={s.part} onClick={() => onListen(roundFor(test, s.part, answers))}>{!s.done ? 'Nghe' : s.done < s.total ? 'Nghe tiếp' : s.correct < s.total ? 'Nghe lại câu sai' : 'Nghe lại'}</button>
+              </div>
+            ))}</div>}
+          </div>
+        );
+      })}
+    </section>
+  ));
 }
 
 const GAME_NOTES: Record<Game, string> = { match: '5 từ, 5 nghĩa', duel: '5 câu ngắn' };
