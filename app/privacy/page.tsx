@@ -10,6 +10,7 @@ export default function Privacy() {
       <ul className="list-disc space-y-1 pl-5">
         <li>Tên, email và ảnh đại diện từ tài khoản Google, để nhận ra bạn khi đăng nhập.</li>
         <li>Câu trả lời, điểm, bài viết và bản ghi âm bài nói của bạn.</li>
+        <li>Note và thao tác của bạn lúc làm đề: mở câu nào, chọn hay đổi đáp án lúc nào, chữ bạn bôi đen, và lúc rời trang.</li>
         <li>Địa chỉ IP và loại trình duyệt của mỗi lần đăng nhập.</li>
       </ul>
       <p>App không đọc email, danh bạ hay dữ liệu nào khác trong tài khoản Google.</p>

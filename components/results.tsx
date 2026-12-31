@@ -8,7 +8,7 @@ import { answersOf, gradesOf, isEmpty } from '../lib/progress.ts';
 import { fullTestScore } from '../lib/score.ts';
 import { buildScreens, solutionOf, splitId, type Sources } from '../lib/screens.ts';
 import { cn } from '../lib/utils.ts';
-import type { AnswerEvent, ExamQuestion, GradeEvent, PartId, ResponseEvent, Screen, SubmitEvent } from '../lib/types.ts';
+import type { AnswerEvent, DraftEvent, ExamQuestion, GradeEvent, PartId, ResponseEvent, Screen, SubmitEvent } from '../lib/types.ts';
 import { Explanation } from './explanation.tsx';
 import { useRecording, useStore } from './hooks.ts';
 import { Number } from './question-panel.tsx';
@@ -16,7 +16,7 @@ import { English, Passage } from './text.tsx';
 import { Button } from './ui/button.tsx';
 import { Card, CardTitle } from './ui/card.tsx';
 
-interface Entry { event: AnswerEvent | ResponseEvent; screen: Screen; question: ExamQuestion; sources: Sources; grade?: GradeEvent }
+interface Entry { event: AnswerEvent | ResponseEvent; screen: Screen; question: ExamQuestion; sources: Sources; grade?: GradeEvent; note?: string }
 
 export function Results({ bank, attempt, onHome }: { bank: Bank; attempt: string; onHome: () => void }) {
   const { events } = useStore(), list = answersOf(events, attempt), submit = events.find((e): e is SubmitEvent => e.type === 'submit' && e.attempt === attempt);
@@ -25,10 +25,11 @@ export function Results({ bank, attempt, onHome }: { bank: Bank; attempt: string
   if (isError) return <Page>{back}<p>Không tải được đề để xem lại. Kiểm tra mạng rồi thử lại.</p><Button onClick={() => void refetch()}>Thử lại</Button></Page>;
   if (!data) return <Page>{back}<p className="text-muted-foreground">Đang tải…</p></Page>;
 
+  const notes = events.find((e): e is DraftEvent => e.type === 'draft' && e.attempt === attempt)?.notes;
   const grades = gradesOf(events), screens = new Map([...data].map(([id, sources]) => [id, buildScreens(sources, ALL_PARTS)]));
   const entries = list.flatMap((event): Entry[] => {
     const [test] = splitId(event.question), screen = screens.get(test)?.find((s) => s.questions.some((q) => q.id === event.question));
-    return screen ? [{ event, screen, question: screen.questions.find((q) => q.id === event.question)!, sources: data.get(test)!, grade: grades.get(event.id) }] : [];
+    return screen ? [{ event, screen, question: screen.questions.find((q) => q.id === event.question)!, sources: data.get(test)!, grade: grades.get(event.id), note: notes?.[screen.key]?.trim() }] : [];
   }).sort((a, b) => ALL_PARTS.indexOf(a.question.part) - ALL_PARTS.indexOf(b.question.part) || a.question.n - b.question.n);
   const chosen = entries.filter((e) => e.event.type === 'answer'), written = entries.filter((e) => e.event.type === 'response');
   const wrong = chosen.filter((e) => !right(e)), correct = chosen.filter(right), estimate = submit && fullTestScore(chosen.map((e) => e.event as AnswerEvent));
@@ -81,6 +82,7 @@ function Item({ entry }: { entry: Entry }) {
           {screen.image && <img src={screen.image} alt="Hình của câu hỏi" className="max-h-96 max-w-full rounded-md bg-white" />}
           {screen.passage && <Passage text={screen.passage} marks={marks?.passage} header={!isSw(screen.part)} className="rounded-md bg-muted p-4" />}
           {question.text && <p className="font-semibold"><English marks={marks?.question}>{question.text}</English></p>}
+          {entry.note && <div data-my-note><p className="font-medium">Note của bạn</p><p className="mt-1 rounded-md border p-3 whitespace-pre-line">{entry.note}</p></div>}
           {event.type === 'answer' ? <><Choices question={question} choice={event.choice} /><details data-explain onToggle={(e) => setExplained(e.currentTarget.open)}><summary className="flex min-h-11 items-center font-medium text-link">Xem giải thích</summary><Explanation id={question.id} sources={entry.sources} /></details></> : <Reply event={event} grade={entry.grade} />}
         </div>
       )}

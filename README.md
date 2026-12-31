@@ -4,7 +4,7 @@ An installable web app for taking TOEIC practice tests in all four skills. The i
 
 - **Dashboard:** feedback, what to do next, charts, and the mistakes that are left. Submitted tests open their results.
 - **Practice:** continue a paused test, take a new one (a random unsolved test; once all are solved, the oldest), or practise the questions you missed. A test covers Listening and Reading, or Speaking and Writing. A missed question leaves the list after five right answers in a row, on different days.
-- **Test:** the passage on the left, the questions on the right, a map of all questions, and a clock. Nothing tells right from wrong until you submit. Recordings play once; spoken replies follow the preparation and answer times of the real test.
+- **Test:** the passage on the left, the questions on the right, a map of all questions, and a clock. Next to each question there is room for a note. The app also records what you do during a test (questions opened, answers changed, text selected, leaving the page), and `scripts/log.ts` lists it with the notes. Nothing tells right from wrong until you submit. Recordings play once; spoken replies follow the preparation and answer times of the real test.
 - **Settings:** the parts to focus on, and signing out.
 
 It works offline (recordings need a connection), keeps answers in the browser, and syncs them when the server is reachable. Speaking and Writing are graded by hand: `scripts/grade.ts` lists the replies and saves scores, `scripts/feedback.ts` puts a message on the dashboard. The app itself calls no AI service.

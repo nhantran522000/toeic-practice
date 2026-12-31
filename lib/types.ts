@@ -49,9 +49,13 @@ export interface SettingsEvent extends BaseEvent { type: 'settings'; LR: PartId[
 export interface SubmitEvent extends BaseEvent { type: 'submit'; test: string; section?: Section; parts?: PartId[]; part?: ReadPart | 'all'; correct: number; total: number; seconds: number; style?: 'steps' | 'easy' }
 /** A choice, a written text, or the id of a recording, by question id. */
 export type Reply = { choice: number } | { text: string } | { recording: string };
+/** One thing the learner did during a test. `on` is a question for `choose`, `flag` and `unflag`, otherwise the key of the screen that was open. `detail`: the option, or the selected text. */
+export type Action = 'start' | 'open' | 'choose' | 'flag' | 'unflag' | 'note' | 'select' | 'away' | 'back' | 'leave' | 'submit';
+export type Step = [t: number, action: Action, on: string, detail?: number | string];
+/** Saved while a test is open, and once more when it is submitted. `notes`: by the key of the screen. */
 export interface DraftEvent extends BaseEvent {
   type: 'draft'; test: string; section?: Section; parts?: PartId[]; answers: Record<string, Reply>;
-  position: number; times: Record<string, number>; flags?: string[]; heard?: string[]; discarded?: boolean;
+  position: number; times: Record<string, number>; flags?: string[]; heard?: string[]; notes?: Record<string, string>; trace?: Step[]; discarded?: boolean;
 }
 interface OldListenEvent extends BaseEvent { type: 'listen'; question: string; part: ListenPart; choice: number; correct: boolean; seconds: number }
 interface OldEvent extends BaseEvent { type: 'lookup' | 'word' | 'play' | 'round' }

@@ -3,7 +3,7 @@ import { openAccountLog, readBank } from '../lib/account-log.ts';
 import { ALL_PARTS, partName } from '../lib/parts.ts';
 import { attemptsOf, currentFocus, dashboard, dayOf, mistakes } from '../lib/progress.ts';
 import { buildScreens, splitId } from '../lib/screens.ts';
-import type { ExamQuestion, ListenTest, LogEvent, Screen, SwTest, Test } from '../lib/types.ts';
+import type { AnswerEvent, DraftEvent, ExamQuestion, ListenTest, LogEvent, Screen, Step, SwTest, Test } from '../lib/types.ts';
 
 const MAX_WRONG = 60, percent = (right: number, total: number) => `${right}/${total} (${Math.round((100 * right) / Math.max(1, total))}%)`;
 type Find = (id: string) => { question: ExamQuestion; screen: Screen } | undefined;
@@ -29,7 +29,23 @@ export function summarise(events: LogEvent[], find: Find, days = 7, now = Date.n
     const found = find(e.question), option = (i?: number | null) => (i == null ? 'nothing' : `${'ABCD'[i]} ${found?.question.options[i] ?? ''}`.trim());
     lines.push(`${dayOf(e.t)} ${e.question} ${e.type === 'answer' ? `[${e.kind}] ` : ''}${Math.round(e.seconds)}s | ${found?.question.text || partName(e.part)} | chose ${option(e.choice)} | answer ${option(found?.question.answer)}`);
   }
+  for (const draft of events.filter((e): e is DraftEvent => e.type === 'draft' && e.t > since && Boolean(e.trace))) {
+    const answers = events.filter((e): e is AnswerEvent => e.type === 'answer' && e.attempt === draft.attempt);
+    if (answers.length) lines.push(`\n# What happened in ${draft.test}, ${dayOf(draft.t)}`, ...answers.map((a) => story(a, draft, find(a.question)?.screen.key ?? '')));
+  }
   return lines.join('\n');
+}
+/** One line per question: result, time, every option chosen in order, and what else the learner did there. */
+function story(answer: AnswerEvent, { trace = [], notes = {} }: DraftEvent, screen: string) {
+  const here = trace.filter(([, , on]) => on === screen || on === answer.question), did = (action: Step[1]) => here.filter((s) => s[1] === action), chosen = did('choose').filter((s) => s[2] === answer.question);
+  const opened = chosen[0] && here.findLast((s) => (s[1] === 'open' || s[1] === 'start') && s[0] <= chosen[0][0]), selected = [...new Set(did('select').map((s) => s[3]))];
+  return [
+    `${answer.question} ${answer.choice === null ? 'BLANK' : answer.correct ? 'right' : 'WRONG'} ${Math.round(answer.seconds)}s`,
+    chosen.length && `chose ${chosen.map((s) => 'ABCD'[Number(s[3])]).join(' > ')}${opened ? `, first after ${Math.round((chosen[0][0] - opened[0]) / 1000)}s` : ''}`,
+    did('open').length + did('start').length > 1 && `opened ${did('open').length + did('start').length} times`,
+    did('flag').length > did('unflag').length && 'flagged', did('away').length && `left the page ${did('away').length} times`,
+    selected.length && `selected: ${selected.join(' / ')}`, notes[screen]?.trim() && `note: ${notes[screen].trim().replace(/\s+/g, ' ')}`,
+  ].filter(Boolean).join(' | ');
 }
 
 if (process.argv[1] === import.meta.filename) {

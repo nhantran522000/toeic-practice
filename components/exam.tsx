@@ -1,8 +1,8 @@
 // The test itself: only questions and answers, laid out like the computer version of the test.
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { ChevronLeft, ChevronRight, Clock, Flag, List } from 'lucide-react';
 import { clock } from '../lib/client.ts';
-import { addTime, go, jumpTo, leave, needsMicrophone, needsSound, reply, saveNow, screenAt, spentOf, submit, useExam, type Run } from '../lib/exam-state.ts';
+import { addTime, go, jumpTo, leave, needsMicrophone, needsSound, reply, saveNow, screenAt, spentOf, submit, track, useExam, writeNote, type Run } from '../lib/exam-state.ts';
 import { isListening, isSw, partName, skillOf } from '../lib/parts.ts';
 import { isBlank } from '../lib/score.ts';
 import { cn } from '../lib/utils.ts';
@@ -13,6 +13,7 @@ import { QuestionPanel } from './question-panel.tsx';
 import { Passage } from './text.tsx';
 import { Button } from './ui/button.tsx';
 import { Dialog } from './ui/dialog.tsx';
+import { Textarea } from './ui/input.tsx';
 
 const DIRECTIONS: Record<PartId, string> = {
   1: 'Listen, then choose the statement that best describes the picture.', 2: 'Listen, then choose the best response.',
@@ -21,7 +22,7 @@ const DIRECTIONS: Record<PartId, string> = {
   S1: 'Read the text aloud.', S3: 'Describe the picture.', S5: 'Answer the question.', S8: 'Answer the question with the information provided.', S11: 'Give your opinion.',
   W1: 'Write one sentence about the picture. Use the two words given with it.', W6: 'Reply to the e-mail.', W8: 'Write an essay.',
 };
-const AUTOSAVE_SECONDS = 15, SLEEP_LIMIT = 2; // a longer gap between two ticks means the device was asleep
+const SELECTION_KEPT = 200, AUTOSAVE_SECONDS = 15, SLEEP_LIMIT = 2; // a longer gap between two ticks means the device was asleep
 
 export function Exam({ onLeave, onResults }: { onLeave: () => void; onResults: (attempt: string) => void }) {
   const run = useExam((s) => s.run), at = useExam((s) => s.at), [ready, setReady] = useState(false);
@@ -52,7 +53,7 @@ function Desk({ run, onLeave, onSubmit }: { run: Run; onLeave: () => void; onSub
   });
   useEffect(() => {
     ticked.current = performance.now();
-    const timer = setInterval(() => tick(), 1000), onHide = () => { if (document.hidden) void saveNow(); else ticked.current = performance.now(); };
+    const timer = setInterval(() => tick(), 1000), onHide = () => { track(document.hidden ? 'away' : 'back'); if (document.hidden) void saveNow(); else ticked.current = performance.now(); };
     document.addEventListener('visibilitychange', onHide);
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', onHide); };
   }, []);
@@ -70,6 +71,13 @@ function Desk({ run, onLeave, onSubmit }: { run: Run; onLeave: () => void; onSub
     return () => removeEventListener('keydown', listener);
   }, []);
 
+  /** Text the learner marks with the mouse shows where they looked for a clue. */
+  const onSelect = (e: ReactPointerEvent) => {
+    const text = getSelection()?.toString().trim().slice(0, SELECTION_KEPT);
+    if (text && !(e.target as HTMLElement).closest('textarea') && state.trace.at(-1)?.[3] !== text) track('select', screen.key, text);
+  };
+
+  const canNote = !isSw(screen.part), content = Boolean(screen.passage || screen.image || screen.audio);
   const grid = <QuestionGrid screens={run.screens} current={screen} onJump={jump} />;
   return (
     <div className="flex h-dvh flex-col pt-[env(safe-area-inset-top)]">
@@ -93,16 +101,20 @@ function Desk({ run, onLeave, onSubmit }: { run: Run; onLeave: () => void; onSub
               {([['text', 'Bài đọc'], ['questions', 'Câu hỏi']] as const).map(([id, label]) => <button key={id} type="button" role="tab" data-tab={id} aria-selected={tab === id} className="min-h-11 border-b-2 border-transparent font-medium text-muted-foreground aria-selected:border-primary aria-selected:text-link" onClick={() => setTab(id)}>{label}</button>)}
             </div>
           )}
-          <div ref={pane} data-screen={screen.key} className={cn('min-h-0 flex-1 lg:grid lg:grid-cols-2 lg:overflow-hidden', !tabs && 'max-lg:overflow-y-auto')} data-scroll>
-            <section data-scroll className={cn('space-y-4 bg-muted p-4 lg:block lg:overflow-y-auto lg:border-r lg:p-6', tabs && 'max-lg:h-full max-lg:overflow-y-auto', tabs && tab !== 'text' && 'max-lg:hidden')}>
+          <div ref={pane} data-screen={screen.key} className={cn('min-h-0 flex-1 lg:grid lg:grid-cols-2 lg:overflow-hidden', !tabs && 'max-lg:overflow-y-auto')} data-scroll onPointerUp={onSelect}>
+            <div className="max-lg:contents lg:flex lg:min-h-0 lg:flex-col lg:border-r lg:bg-muted">
+            <section data-scroll className={cn('space-y-4 bg-muted p-4 lg:block lg:overflow-y-auto lg:p-6', content && 'lg:min-h-0 lg:flex-1', tabs && 'max-lg:h-full max-lg:overflow-y-auto', tabs && tab !== 'text' && 'max-lg:hidden')}>
               <h2 className="text-lg font-semibold text-link" lang="en">{DIRECTIONS[screen.part]}</h2>
               {isListening(screen.part) && <ListeningAudio key={screen.key} screen={screen} />}
               {screen.image && <Picture key={screen.image} src={screen.image} />}
               {screen.passage && <Passage text={screen.passage} header={!isSw(screen.part)} />}
             </section>
+            {canNote && <Note key={screen.key} screen={screen} className={cn('hidden px-6 pb-6 lg:flex', content ? 'h-52 shrink-0 border-t pt-4' : 'min-h-0 flex-1')} />}
+            </div>
             <section data-scroll className={cn('p-4 lg:block lg:overflow-y-auto lg:p-6', tabs && 'max-lg:h-full max-lg:overflow-y-auto', tabs && tab !== 'questions' && 'max-lg:hidden')}>
               <h2 className="mb-5 hidden text-lg font-semibold text-link lg:block" lang="en">Question</h2>
               <div className="space-y-8">{screen.questions.map((q) => <QuestionPanel key={q.id} screen={screen} question={q} />)}</div>
+              {canNote && <Note key={screen.key} screen={screen} className="mt-6 flex h-44 lg:hidden" />}
             </section>
           </div>
           <footer className="flex items-center justify-between gap-2 border-t px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:justify-end">
@@ -123,6 +135,16 @@ function Desk({ run, onLeave, onSubmit }: { run: Run; onLeave: () => void; onSub
         </div>
       </Dialog>
     </div>
+  );
+}
+
+function Note({ screen, className }: { screen: Screen; className: string }) {
+  const text = useExam((s) => s.notes[screen.key] ?? ''), { n } = screen.questions[0], last = screen.questions.at(-1)!.n;
+  return (
+    <label className={cn('flex-col gap-2', className)}>
+      <span className="font-semibold">Note câu {n}{last > n && `-${last}`}</span>
+      <Textarea data-note value={text} maxLength={5000} className="min-h-0 flex-1 resize-none" placeholder="Bạn đang nghĩ gì? Ví dụ: không hiểu từ nào, phân vân A với C, chọn vì thấy chữ gì" onFocus={() => track('note')} onChange={(e) => writeNote(screen.key, e.target.value)} />
+    </label>
   );
 }
 
