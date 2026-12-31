@@ -7,7 +7,7 @@ import { gradeRun } from './score.ts';
 import { record } from './store.ts';
 import type { Action, DraftEvent, Mode, PartId, Reply, Screen, Section, Step } from './types.ts';
 
-export interface Run { attempt: string; mode: Mode; section: Section; test: string; title: string; parts: PartId[]; screens: Screen[]; limit: number }
+export interface Run { attempt: string; mode: Mode; section: Section; test: string; title: string; parts: PartId[]; screens: Screen[]; limit: number; exercise?: boolean }
 interface Progress { at: number; answers: Record<string, Reply>; times: Record<string, number>; flags: string[]; heard: string[]; notes: Record<string, string>; trace: Step[] }
 interface ExamState extends Progress {
   run: Run | null;
@@ -46,6 +46,8 @@ function save() {
 }
 
 export const screenAt = ({ run, at }: ExamState) => run!.screens[at];
+/** In an exercise the options stay hidden until the learner has written down what the sentence needs. */
+export const isHidden = (state: ExamState) => Boolean(state.run?.exercise) && !state.trace.some(([, action, on]) => action === 'reveal' && on === screenAt(state).key);
 export function go(at: number) {
   const { run, playing, heard } = get();
   if (!run || at < 0 || at >= run.screens.length) return;

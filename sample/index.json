@@ -1,11 +1,21 @@
 [
- {
-  "id": "sample-1",
-  "title": "Sample Test 1",
-  "counts": {
-   "5": 4,
-   "6": 2,
-   "7": 2
+  {
+    "id": "sample-1",
+    "title": "Sample Test 1",
+    "counts": {
+      "5": 4,
+      "6": 2,
+      "7": 2
+    }
+  },
+  {
+    "id": "sample-ex1",
+    "title": "Sample exercise",
+    "counts": {
+      "5": 0,
+      "6": 0,
+      "7": 0
+    },
+    "exercise": true
   }
- }
 ]

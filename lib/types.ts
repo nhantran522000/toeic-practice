@@ -17,7 +17,8 @@ export interface Question {
 }
 export interface Group { part: ReadPart; passage: string; questions: Question[] }
 export interface Test { id: string; title: string; groups: Group[] }
-export interface TestEntry { id: string; title: string; counts: Record<ReadPart, number> }
+/** `exercise`: a short set that Claude wrote for the learner. Its counts are 0, so that it is never picked as a test. */
+export interface TestEntry { id: string; title: string; counts: Record<ReadPart, number>; exercise?: boolean }
 /** `lines` are what the recording says for each option; Part 2 also has the spoken `question`. `seconds`: length of the recording. */
 export interface ListenQuestion { n: number; part: 1 | 2; answer: number; audio: string; seconds?: number; image?: string; question?: string; lines: string[] }
 /** `line`: index of the sentence that gives the answer, when it is known. */
@@ -50,7 +51,7 @@ export interface SubmitEvent extends BaseEvent { type: 'submit'; test: string; s
 /** A choice, a written text, or the id of a recording, by question id. */
 export type Reply = { choice: number } | { text: string } | { recording: string };
 /** One thing the learner did during a test. `on` is a question for `choose`, `flag` and `unflag`, otherwise the key of the screen that was open. `detail`: the option, or the selected text. */
-export type Action = 'start' | 'open' | 'choose' | 'flag' | 'unflag' | 'note' | 'select' | 'away' | 'back' | 'leave' | 'submit';
+export type Action = 'start' | 'open' | 'choose' | 'flag' | 'unflag' | 'note' | 'reveal' | 'select' | 'away' | 'back' | 'leave' | 'submit';
 export type Step = [t: number, action: Action, on: string, detail?: number | string];
 /** Saved while a test is open, and once more when it is submitted. `notes`: by the key of the screen. */
 export interface DraftEvent extends BaseEvent {

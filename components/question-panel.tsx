@@ -1,10 +1,11 @@
 import { Flag } from 'lucide-react';
 import { LETTERS } from '../lib/client.ts';
-import { reply, toggleFlag, useExam } from '../lib/exam-state.ts';
+import { isHidden, reply, screenAt, toggleFlag, track, useExam } from '../lib/exam-state.ts';
 import { isSpeaking, isSw } from '../lib/parts.ts';
 import { cn } from '../lib/utils.ts';
 import type { ExamQuestion, Screen } from '../lib/types.ts';
 import { Recorder } from './recorder.tsx';
+import { Button } from './ui/button.tsx';
 import { English } from './text.tsx';
 import { Textarea } from './ui/input.tsx';
 
@@ -12,7 +13,7 @@ export const Number = ({ children }: { children: number }) => <span className="g
 export const wordCount = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 
 export function QuestionPanel({ screen, question }: { screen: Screen; question: ExamQuestion }) {
-  const flagged = useExam((s) => s.flags.includes(question.id));
+  const flagged = useExam((s) => s.flags.includes(question.id)), hidden = useExam(isHidden);
   return (
     <div data-question={question.id} className="flex gap-3">
       <Number>{question.n}</Number>
@@ -23,8 +24,18 @@ export function QuestionPanel({ screen, question }: { screen: Screen; question: 
             <Flag className={cn('size-5', flagged && 'fill-current')} />
           </button>
         </div>
-        {isSpeaking(question.part) ? <Recorder key={question.id} screen={screen} /> : isSw(question.part) ? <Writing question={question} /> : <Options question={question} />}
+        {isSpeaking(question.part) ? <Recorder key={question.id} screen={screen} /> : isSw(question.part) ? <Writing question={question} /> : hidden ? <Reveal /> : <Options question={question} />}
       </div>
+    </div>
+  );
+}
+
+function Reveal() {
+  const noted = useExam((s) => Boolean(s.notes[screenAt(s).key]?.trim()));
+  return (
+    <div className="space-y-3">
+      <p>Ghi nghĩa tiếng Việt cần điền vào ô note trước, rồi mở đáp án.</p>
+      <Button variant="outline" data-reveal disabled={!noted} onClick={() => track('reveal')}>Xem đáp án A, B, C, D</Button>
     </div>
   );
 }

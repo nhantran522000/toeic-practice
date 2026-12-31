@@ -110,6 +110,26 @@ await fits(page, 'dashboard');
 await shot(page, 'dashboard');
 done('missed questions can be practised once a day and stay on the list');
 
+await page.click('[data-page=practice]');
+await page.click('[data-choice=exercise]');
+await page.waitForSelector('[data-reveal]:disabled');
+assert.equal(await page.locator('[data-option]').count(), 0, 'the options wait for a note');
+await fits(page, 'exercise');
+await page.fill('section [data-note]', 'hẹp');
+await shot(page, 'exercise');
+await page.click('[data-reveal]');
+await page.click('[data-option="0"]');
+await page.click('[data-submit]');
+await page.click('[data-confirm]');
+await page.waitForSelector('[data-score]');
+assert.equal(await page.textContent('[data-score]'), '1/1');
+await page.click('[data-home]');
+await page.click('[data-page=practice]');
+await page.waitForSelector('[data-choice=exercise]:disabled');
+await shot(page, 'practice-home');
+await page.click('[data-page=dashboard]');
+done('an exercise shows its options after a note, and is offered once');
+
 const { page: mac } = await app.open(DESKTOP);
 await signIn(mac, app);
 await focusOn(mac, [5], LR);

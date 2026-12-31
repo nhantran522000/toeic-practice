@@ -2,7 +2,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { ChevronLeft, ChevronRight, Clock, Flag, List } from 'lucide-react';
 import { clock } from '../lib/client.ts';
-import { addTime, go, jumpTo, leave, needsMicrophone, needsSound, reply, saveNow, screenAt, spentOf, submit, track, useExam, writeNote, type Run } from '../lib/exam-state.ts';
+import { addTime, go, isHidden, jumpTo, leave, needsMicrophone, needsSound, reply, saveNow, screenAt, spentOf, submit, track, useExam, writeNote, type Run } from '../lib/exam-state.ts';
 import { isListening, isSw, partName, skillOf } from '../lib/parts.ts';
 import { isBlank } from '../lib/score.ts';
 import { cn } from '../lib/utils.ts';
@@ -63,7 +63,7 @@ function Desk({ run, onLeave, onSubmit }: { run: Run; onLeave: () => void; onSub
     const option = 'abcd'.indexOf(e.key.toLowerCase()), radio = (e.target as HTMLElement).closest('input');
     if (e.key === 'ArrowLeft' && !radio) move(at - 1);
     else if (e.key === 'ArrowRight' && !radio) move(at + 1);
-    else if (screen.questions.length === 1 && e.key.length === 1 && option >= 0 && option < first.options.length) reply(first.id, { choice: option });
+    else if (!isHidden(state) && screen.questions.length === 1 && e.key.length === 1 && option >= 0 && option < first.options.length) reply(first.id, { choice: option });
   });
   useEffect(() => {
     const listener = (e: KeyboardEvent) => onKey(e);
@@ -139,11 +139,11 @@ function Desk({ run, onLeave, onSubmit }: { run: Run; onLeave: () => void; onSub
 }
 
 function Note({ screen, className }: { screen: Screen; className: string }) {
-  const text = useExam((s) => s.notes[screen.key] ?? ''), { n } = screen.questions[0], last = screen.questions.at(-1)!.n;
+  const text = useExam((s) => s.notes[screen.key] ?? ''), exercise = useExam((s) => s.run?.exercise), { n } = screen.questions[0], last = screen.questions.at(-1)!.n;
   return (
     <label className={cn('flex-col gap-2', className)}>
       <span className="font-semibold">Note câu {n}{last > n && `-${last}`}</span>
-      <Textarea data-note value={text} maxLength={5000} className="min-h-0 flex-1 resize-none" placeholder="Bạn đang nghĩ gì? Ví dụ: không hiểu từ nào, phân vân A với C, chọn vì thấy chữ gì" onFocus={() => track('note')} onChange={(e) => writeNote(screen.key, e.target.value)} />
+      <Textarea data-note value={text} maxLength={5000} className="min-h-0 flex-1 resize-none" placeholder={exercise ? 'Chỗ trống cần nghĩa gì? Từ nào bạn không biết? Ghi "không hiểu" cũng được' : 'Bạn đang nghĩ gì? Ví dụ: không hiểu từ nào, phân vân A với C, chọn vì thấy chữ gì'} onFocus={() => track('note')} onChange={(e) => writeNote(screen.key, e.target.value)} />
     </label>
   );
 }

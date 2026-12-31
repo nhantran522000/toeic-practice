@@ -3,7 +3,7 @@
 An installable web app for taking TOEIC practice tests in all four skills. The interface is in Vietnamese and has four pages:
 
 - **Dashboard:** feedback, what to do next, charts, and the mistakes that are left. Submitted tests open their results.
-- **Practice:** continue a paused test, take a new one (a random unsolved test; once all are solved, the oldest), or practise the questions you missed. A test covers Listening and Reading, or Speaking and Writing. A missed question leaves the list after five right answers in a row, on different days.
+- **Practice:** continue a paused test, take a new one (a random unsolved test; once all are solved, the oldest), practise the questions you missed, or do a short exercise written for you, where the options stay hidden until you have noted what the sentence needs. A test covers Listening and Reading, or Speaking and Writing. A missed question leaves the list after five right answers in a row, on different days.
 - **Test:** the passage on the left, the questions on the right, a map of all questions, and a clock. Next to each question there is room for a note. The app also records what you do during a test (questions opened, answers changed, text selected, leaving the page), and `scripts/log.ts` lists it with the notes. Nothing tells right from wrong until you submit. Recordings play once; spoken replies follow the preparation and answer times of the real test.
 - **Settings:** the parts to focus on, and signing out.
 
@@ -31,7 +31,7 @@ Signing in needs a Google OAuth client: create an OAuth client of the type "Web 
 
 The repository includes one short sample test. To use your own, create `tests-data/` with the same structure as `sample/`; it is ignored by git.
 
-- `index.json`: `[{ id, title, counts: { "5": 30, "6": 16, "7": 54 } }]`. Titles ending in `Test <n>` are grouped by what comes before it.
+- `index.json`: `[{ id, title, counts: { "5": 30, "6": 16, "7": 54 } }]`. Titles ending in `Test <n>` are grouped by what comes before it. An entry with `"exercise": true` and counts of 0 is an exercise: it is offered on the Practice page and never picked as a test.
 - `<id>.json`: `{ id, title, groups: [{ part, passage, questions }] }`
 - `listening.json` (optional): `[{ id, title, questions, talks }]`. For Parts 1 and 2, `questions` holds `{ n, part, answer, audio, seconds, image, question, lines }`, where `lines` are the spoken options and `question` the spoken question of Part 2. For Parts 3 and 4, `talks` holds `{ part, audio, seconds, image, lines: [[start, end, text]], questions: [{ n, text, options, answer, line }] }`, with times in seconds, `seconds` the length of the recording, and `line` the index of the sentence that gives the answer, if known. Recordings and pictures are in `media/<id>/`, named `<n>.mp3`, `<n>.jpg` or `<n>.png`.
 - `sw.json` (optional): `[{ id, title, items: [{ part, n, text, context, audio, image }] }]`, with `part` from `S1` to `S11` and `W1` to `W8` (the first question of each group).
