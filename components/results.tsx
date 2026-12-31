@@ -2,10 +2,11 @@ import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Check, ChevronLeft, Clock, X } from 'lucide-react';
 import { LETTERS, clock, sourcesOf, titleOf, type Bank } from '../lib/client.ts';
+import { placeMarks } from '../lib/marks.ts';
 import { ALL_PARTS, isSpeaking, isSw, partName } from '../lib/parts.ts';
 import { answersOf, gradesOf, isEmpty } from '../lib/progress.ts';
 import { fullTestScore } from '../lib/score.ts';
-import { buildScreens, splitId, type Sources } from '../lib/screens.ts';
+import { buildScreens, solutionOf, splitId, type Sources } from '../lib/screens.ts';
 import { cn } from '../lib/utils.ts';
 import type { AnswerEvent, ExamQuestion, GradeEvent, PartId, ResponseEvent, Screen, SubmitEvent } from '../lib/types.ts';
 import { Explanation } from './explanation.tsx';
@@ -64,8 +65,9 @@ function status({ event, grade }: Entry): [icon: ReactNode, text: string, color:
 const label = (part: PartId) => (isSw(part) ? (isSpeaking(part) ? 'Speaking' : 'Writing') : partName(part));
 
 function Item({ entry }: { entry: Entry }) {
-  const { event, question, screen } = entry, [open, setOpen] = useState(false), [icon, text, color] = status(entry); // the content is drawn when opened
+  const { event, question, screen } = entry, [open, setOpen] = useState(false), [explained, setExplained] = useState(false), [icon, text, color] = status(entry); // the content is drawn when opened
   const answer = question.answer !== undefined && !right(entry) ? `Đáp án ${LETTERS[question.answer]}` : '';
+  const solution = explained && solutionOf(question.id, entry.sources), marks = solution ? placeMarks(solution, screen.passage ?? '') : undefined; // shown with the explanation
   return (
     <details data-item={question.id} onToggle={(e) => { if (e.target === e.currentTarget) setOpen(e.currentTarget.open); }}>
       <summary className="flex min-h-13 list-none flex-wrap items-center gap-x-3 gap-y-0 py-2 [&::-webkit-details-marker]:hidden">
@@ -77,9 +79,9 @@ function Item({ entry }: { entry: Entry }) {
           {screen.audio && <audio controls preload="none" src={screen.audio} className="w-full" />}
           {/* eslint-disable-next-line @next/next/no-img-element -- pictures come from the question bank, with unknown sizes */}
           {screen.image && <img src={screen.image} alt="Hình của câu hỏi" className="max-h-96 max-w-full rounded-md bg-white" />}
-          {screen.passage && <Passage text={screen.passage} header={!isSw(screen.part)} className="rounded-md bg-muted p-4" />}
-          {question.text && <p className="font-semibold"><English>{question.text}</English></p>}
-          {event.type === 'answer' ? <><Choices question={question} choice={event.choice} /><details data-explain><summary className="flex min-h-11 items-center font-medium text-link">Xem giải thích</summary><Explanation id={question.id} sources={entry.sources} /></details></> : <Reply event={event} grade={entry.grade} />}
+          {screen.passage && <Passage text={screen.passage} marks={marks?.passage} header={!isSw(screen.part)} className="rounded-md bg-muted p-4" />}
+          {question.text && <p className="font-semibold"><English marks={marks?.question}>{question.text}</English></p>}
+          {event.type === 'answer' ? <><Choices question={question} choice={event.choice} /><details data-explain onToggle={(e) => setExplained(e.currentTarget.open)}><summary className="flex min-h-11 items-center font-medium text-link">Xem giải thích</summary><Explanation id={question.id} sources={entry.sources} /></details></> : <Reply event={event} grade={entry.grade} />}
         </div>
       )}
     </details>

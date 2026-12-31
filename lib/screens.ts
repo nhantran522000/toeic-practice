@@ -10,6 +10,11 @@ export const splitId = (questionId: string): [test: string, rest: string] => {
   const i = questionId.lastIndexOf('-');
   return [questionId.slice(0, i), questionId.slice(i + 1)];
 };
+/** The question of Parts 5 to 7 with its solution. */
+export function solutionOf(questionId: string, { reading }: Sources) {
+  const n = Number(splitId(questionId)[1]);
+  return n > 100 ? reading?.groups.flatMap((g) => g.questions).find((q) => q.n === n) : undefined;
+}
 const LISTEN_KINDS = { 1: 'Tả tranh', 2: 'Hỏi đáp', 3: 'Hội thoại', 4: 'Bài nói' };
 
 

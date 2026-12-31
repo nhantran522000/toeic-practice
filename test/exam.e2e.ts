@@ -65,8 +65,10 @@ assert.equal(await page.textContent('[data-score]'), `${count - 2}/${count}`);
 assert.equal(await page.locator('[data-estimate]').count(), 0);
 await page.click(`[data-item="${id(wrong)}"] > summary`);
 assert.equal(await page.isVisible('[data-explain] ol'), false);
+assert.equal(await page.locator('mark').count(), 0);
 await page.click('[data-explain] > summary');
 assert.equal(await page.isVisible('[data-explain] ol'), true);
+await page.waitForSelector(`[data-item="${id(wrong)}"] p mark`); // the marks appear in the question with the explanation
 await fits(page, 'results');
 await shot(page, 'results');
 assert.equal((await app.events()).filter((e) => e.type === 'answer').length, 0);
