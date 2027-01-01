@@ -3,7 +3,7 @@
 An installable web app for taking TOEIC practice tests in all four skills. The interface is in Vietnamese and has four pages:
 
 - **Dashboard:** feedback, what to do next, charts, and the mistakes that are left. Submitted tests open their results.
-- **Practice:** continue a paused test, take a new one (a random unsolved test; once all are solved, the oldest), practise the questions you missed, or do a short exercise written for you, where the options stay hidden until you have noted what the sentence needs. A test covers Listening and Reading, or Speaking and Writing. A missed question returns after 1, 3, 7 and 14 days, and leaves the list after five right answers in a row.
+- **Practice:** continue a paused test, take a new one (a random unsolved test; once all are solved, the oldest), practise what you missed (up to five words from missed vocabulary questions, where you recall the meaning before looking, then up to five questions), or do a short exercise written for you, where the options stay hidden until you have noted what the sentence needs. A test covers Listening and Reading, or Speaking and Writing. A missed question returns after 1, 3, 7 and 14 days, and leaves the list after five right answers in a row.
 - **Test:** the passage on the left, the questions on the right, a map of all questions, and a clock. Next to each question there is room for a note. The app also records what you do during a test (questions opened, answers changed, text selected, leaving the page), and `scripts/log.ts` lists it with the notes. Nothing tells right from wrong until you submit. Recordings play once; spoken replies follow the preparation and answer times of the real test.
 - **Settings:** the parts to focus on, and signing out.
 

@@ -4,17 +4,20 @@ import { ChevronLeft } from 'lucide-react';
 import { device, loadScreens, sourcesOf, titleOf, type Bank } from '../lib/client.ts';
 import { startRun } from '../lib/exam-state.ts';
 import { ALL_PARTS, SECTIONS } from '../lib/parts.ts';
-import { currentFocus, dayOf, mistakes, nextRound, openDraft, solvedParts } from '../lib/progress.ts';
+import { currentFocus, dayOf, mistakes, nextRound, openDraft, roundText, solvedParts } from '../lib/progress.ts';
 import { buildScreens, candidatesFor, pickTest, practiceScreens, splitId } from '../lib/screens.ts';
 import { isBlank } from '../lib/score.ts';
 import { record } from '../lib/store.ts';
 import type { Section } from '../lib/types.ts';
-import { useNow, useStore } from './hooks.ts';
+import type { Word } from '../lib/words.ts';
+import { useNow, useStore, useWords } from './hooks.ts';
 import { Button } from './ui/button.tsx';
+import { WordRound } from './word-round.tsx';
 
 const BOTH: Section[] = ['LR', 'SW'];
 export function PracticeHome({ bank, onStart }: { bank: Bank; onStart: () => void }) {
   const { events } = useStore(), today = dayOf(useNow()), [step, setStep] = useState<'start' | 'continue' | 'new'>('start'), [asking, setAsking] = useState<Section>(), [problem, setProblem] = useState(''), [busy, setBusy] = useState(false);
+  const { words, loading } = useWords(bank), [studying, setStudying] = useState<Word[]>(); // the words of this round, which stay the same while they are marked
   const focus = currentFocus(events), drafts = { LR: openDraft(events, 'LR'), SW: openDraft(events, 'SW') }, round = nextRound(mistakes(events, today), [...focus.LR, ...focus.SW]);
   const done = new Set(events.flatMap((e) => (e.type === 'answer' ? splitId(e.question)[0] : []))), exercise = bank.index.find((t) => t.exercise && !done.has(t.id));
   const paused = BOTH.flatMap((s) => drafts[s] ?? []), describe = (section: Section) => { const d = drafts[section]; return d ? `${titleOf(bank, d.test)}, đã làm ${Object.values(d.answers).filter((a) => !isBlank(a)).length} câu` : 'Không có đề đang dở'; };
@@ -48,11 +51,12 @@ export function PracticeHome({ bank, onStart }: { bank: Bank; onStart: () => voi
   });
 
   const message = problem && <p role="alert" data-problem className="text-bad">{problem}</p>;
+  if (studying) return <WordRound words={studying} onLeave={() => setStudying(undefined)} onDone={() => { setStudying(undefined); if (round.length) practise(); }} />;
   if (step === 'start') return (
     <div className="mx-auto max-w-xl space-y-3">
       <Choice name="continue" title="Tiếp tục đề cũ" note={paused.length ? paused.map((d) => titleOf(bank, d.test)).join(', ') : 'Không có đề đang dở'} disabled={busy || !paused.length} onClick={() => { setProblem(''); setStep('continue'); }} />
       <Choice name="new" title="Làm đề mới" note="Chọn ngẫu nhiên một đề chưa giải" disabled={busy} onClick={() => { setProblem(''); setStep('new'); }} />
-      <Choice name="practise" title="Luyện tập" note={round.length ? `${round.length} câu từng sai` : 'Hôm nay hết câu cần luyện'} disabled={busy || !round.length} onClick={practise} />
+      <Choice name="practise" title="Luyện tập" note={round.length ? `${roundText(words.length, round.length)} từng sai` : words.length ? `${words.length} từ cần ôn` : 'Hôm nay hết câu cần luyện'} disabled={busy || loading || !(words.length || round.length)} onClick={() => { setProblem(''); if (words.length) setStudying(words); else practise(); }} />
       <Choice name="exercise" title="Bài tập Claude giao" note={exercise?.title ?? 'Chưa có bài tập mới'} disabled={busy || !exercise} onClick={exercises} />
       {message}
     </div>

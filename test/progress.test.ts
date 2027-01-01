@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { currentFocus, dashboard, dayAfter, dayOf, mistakes, nextRound, openDraft, solvedParts } from '../lib/progress.ts';
+import { currentFocus, dashboard, dayAfter, dayOf, mistakes, nextRound, openDraft, roundText, solvedParts } from '../lib/progress.ts';
 import type { LogEvent, PartId } from '../lib/types.ts';
 
 const DAY = 864e5, START = new Date(2026, 0, 5, 10).getTime(), at = (day: number) => START + day * DAY, today = (day: number) => dayOf(at(day));
@@ -78,4 +78,10 @@ test('the dashboard counts days, parts, mistakes and gives advice', () => {
   assert.deepEqual(data.mistakes, [{ part: 5, count: 7, kinds: [['Thì', 7]] }]);
   assert.match(data.advice.join('\n'), /5 câu đang chờ[^]*Part 5 đúng 30%[^]*1 câu Speaking, Writing/);
   assert.equal(dashboard([], at(1)).advice.length, 1);
+});
+test('a round says how many words and questions it has', () => {
+  assert.deepEqual([roundText(5, 3), roundText(5, 0), roundText(0, 3), roundText(0, 0)], ['5 từ, 3 câu', '5 từ', '3 câu', '']);
+  const log = Array.from({ length: 7 }, (_, i) => answer(0, false, { question: `t-${i}` }));
+  assert.equal(dashboard(log, at(1), 4).advice[0], 'Vào Luyện đề, bấm Luyện tập: 4 từ, 5 câu đang chờ.');
+  assert.equal(dashboard([], at(1), 4).advice[0], 'Vào Luyện đề, bấm Luyện tập: 4 từ đang chờ.');
 });

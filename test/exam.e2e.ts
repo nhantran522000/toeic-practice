@@ -86,8 +86,35 @@ await page.click('[data-home]');
 await page.waitForSelector('[data-choice=practise]:disabled'); // the misses are in Part 5, the focus is on Part 6
 await focusOn(page, [5], LR);
 await page.click('[data-page=practice]');
-assert.match(await page.textContent('[data-choice=practise]') ?? '', /2 câu/);
+// The blank question is about vocabulary, so a round starts with its four words: pinch is the answer.
+const choice = async () => await page.textContent('[data-choice=practise]') ?? '';
+await page.waitForSelector('[data-choice=practise]:enabled');
+assert.match(await choice(), /4 từ, 2 câu từng sai/);
 await page.click('[data-choice=practise]');
+const look = async (word: string, known: boolean) => {
+  await page.waitForSelector(`[data-word="${word}"]`);
+  assert.equal(await page.locator('[data-meaning]').count(), 0);
+  await page.click('[data-show-meaning]');
+  await page.click(known ? '[data-known]' : '[data-unknown]');
+};
+await page.waitForSelector('[data-word=pinch]');
+await fits(page, 'words');
+await shot(page, 'words');
+await page.click('[data-show-meaning]');
+assert.match(await page.textContent('[data-meaning]') ?? '', /added a pinch of salt/);
+for (const width of [1024, 390, 320]) {
+  await page.setViewportSize({ width, height: 740 });
+  await fits(page, `a word at ${width}px`);
+  await shot(page, `word-${width}`);
+}
+await page.setViewportSize(PHONE.viewport);
+await page.click('[data-known]');
+await look('glance', false);
+await page.click('[data-leave-words]');
+assert.match(await choice(), /2 từ, 2 câu từng sai/);
+await page.click('[data-choice=practise]');
+await look('speech', true);
+await look('corner', true);
 for (const q of [wrong, blank]) {
   await page.waitForSelector('[data-question]');
   assert.equal(await page.locator('[data-clock]').count(), 0);

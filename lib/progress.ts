@@ -65,6 +65,9 @@ export function mistakes(events: LogEvent[], today: string): Mistake[] {
 /** The next practice round: the questions left alone longest. */
 export const nextRound = (list: Mistake[], parts: PartId[]) => list.filter((m) => m.due && parts.includes(m.part)).sort((a, b) => a.last - b.last).slice(0, ROUND);
 
+/** What a practice round holds, such as `5 từ, 3 câu`. */
+export const roundText = (words: number, questions: number) => [words && `${words} từ`, questions && `${questions} câu`].filter(Boolean).join(', ');
+
 /** When each part of each test was last submitted. */
 export function solvedParts(events: LogEvent[]): Map<string, Map<PartId, number>> {
   const solved = new Map<string, Map<PartId, number>>();
@@ -100,7 +103,8 @@ export interface DashboardData {
   mistakes: { part: PartId; count: number; kinds: [kind: string, count: number][] }[];
   waiting: number;
 }
-export function dashboard(events: LogEvent[], now: number): DashboardData {
+/** `words`: how many the next practice round starts with; they depend on the question bank. */
+export function dashboard(events: LogEvent[], now: number, words = 0): DashboardData {
   const attempts = attemptsOf(events), today = dayOf(now), focus = currentFocus(events), inFocus = (p: PartId) => focus.LR.includes(p) || focus.SW.includes(p);
   const byFocus = (a: { part: PartId }, b: { part: PartId }) => Number(inFocus(b.part)) - Number(inFocus(a.part)) || ALL_PARTS.indexOf(a.part) - ALL_PARTS.indexOf(b.part);
   const perDay = Map.groupBy(attempts, (a) => dayOf(a.t)), noon = new Date(now).setHours(12, 0, 0, 0);
@@ -118,12 +122,12 @@ export function dashboard(events: LogEvent[], now: number): DashboardData {
   const grouped = [...Map.groupBy(open, (m) => m.part)].map(([part, list]) => ({ part, count: list.length, kinds: [...Map.groupBy(list.filter((m) => m.kind), (m) => m.kind)].map(([kind, l]): [string, number] => [kind, l.length]).sort((a, b) => b[1] - a[1]) })).sort(byFocus);
   const waiting = ungraded.length;
   const feedback = events.filter((e): e is FeedbackEvent => e.type === 'feedback').sort((a, b) => b.t - a.t)[0];
-  return { feedback, advice: adviceFor(parts, open, focus, waiting), days, parts, tests, mistakes: grouped, waiting };
+  return { feedback, advice: adviceFor(parts, open, focus, waiting, words), days, parts, tests, mistakes: grouped, waiting };
 }
 
-function adviceFor(parts: DashboardData['parts'], open: Mistake[], focus: Focus, waiting: number): string[] {
-  const advice: string[] = [], due = [...nextRound(open, [...focus.LR, ...focus.SW])];
-  if (due.length) advice.push(`Vào Luyện đề, bấm Luyện tập: ${due.length} câu đang chờ.`);
+function adviceFor(parts: DashboardData['parts'], open: Mistake[], focus: Focus, waiting: number, words: number): string[] {
+  const advice: string[] = [], round = roundText(words, nextRound(open, [...focus.LR, ...focus.SW]).length);
+  if (round) advice.push(`Vào Luyện đề, bấm Luyện tập: ${round} đang chờ.`);
   const weakest = parts.filter((p) => p.total >= MIN_FOR_ADVICE).sort((a, b) => a.right / a.total - b.right / b.total)[0];
   if (weakest && weakest.right < weakest.total * 0.8) {
     const alone = focus[isSw(weakest.part) ? 'SW' : 'LR'].length === 1 && focus[isSw(weakest.part) ? 'SW' : 'LR'][0] === weakest.part;
