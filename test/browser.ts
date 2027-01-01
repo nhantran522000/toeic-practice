@@ -16,7 +16,7 @@ export interface Locator {
   click(): Promise<void>; count(): Promise<number>;
 }
 export interface Page {
-  goto(url: string): Promise<unknown>; reload(): Promise<unknown>; click(selector: string): Promise<void>; context(): Context; fill(selector: string, text: string): Promise<void>; setViewportSize(size: { width: number; height: number }): Promise<void>;
+  goto(url: string): Promise<unknown>; reload(): Promise<unknown>; click(selector: string): Promise<void>; dblclick(selector: string): Promise<void>; context(): Context; fill(selector: string, text: string): Promise<void>; setViewportSize(size: { width: number; height: number }): Promise<void>;
   textContent(selector: string): Promise<string | null>; getAttribute(selector: string, name: string): Promise<string | null>; isDisabled(selector: string): Promise<boolean>; isVisible(selector: string): Promise<boolean>;
   waitForSelector(selector: string, options?: { state?: 'attached' | 'detached'; timeout?: number }): Promise<unknown>; waitForTimeout(ms: number): Promise<void>;
   locator(selector: string, options?: { hasText?: string }): Locator; evaluate<T>(fn: string | (() => T | Promise<T>)): Promise<T>; route(url: string, handler: (route: { abort(): Promise<void>; continue(): Promise<void> }) => unknown, options?: { times: number }): Promise<void>;

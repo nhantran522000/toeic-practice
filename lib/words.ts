@@ -1,5 +1,5 @@
 // The words to review: the options of missed vocabulary questions. Worked out from the log, like all progress.
-import { GAPS, STREAK, attemptsOf, dayAfter, dayOf, type Attempt } from './progress.ts';
+import { GAPS, STREAK, attemptsOf, dayAfter, dayOf, type Attempt, type Mistake } from './progress.ts';
 import { solutionOf, splitId, type Sources } from './screens.ts';
 import type { LogEvent, PartId, RecallEvent } from './types.ts';
 
@@ -41,3 +41,11 @@ function look(state: State | undefined, { t, known }: RecallEvent) {
 }
 /** The words of the next round: answers of missed questions first, then the ones left alone longest. */
 export const nextWords = (list: Word[], today: string): Word[] => list.filter((w) => today >= w.next).sort((a, b) => Number(b.answer) - Number(a.answer) || a.last - b.last).slice(0, WORDS);
+/** Leaves out questions whose answer is one of these words or was looked at today: answering them would only take short-term memory. */
+export function unspoiled(list: Mistake[], words: Word[], events: LogEvent[], sources: Map<string, Sources>, today: string): Mistake[] {
+  const seen = new Set([...words.map((w) => w.word), ...events.flatMap((e) => (e.type === 'recall' && dayOf(e.t) === today ? e.word : []))]);
+  return list.filter(({ question }) => {
+    const source = sources.get(splitId(question)[0]), solution = source && solutionOf(question, source);
+    return !solution || !seen.has(solution.options[solution.answer][0].toLowerCase());
+  });
+}

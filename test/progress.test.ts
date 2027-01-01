@@ -82,8 +82,8 @@ test('the dashboard counts days, parts, mistakes and gives advice', () => {
 test('a round says how many words and questions it has', () => {
   assert.deepEqual([roundText(5, 3), roundText(5, 0), roundText(0, 3), roundText(0, 0)], ['5 từ, 3 câu', '5 từ', '3 câu', '']);
   const log = Array.from({ length: 7 }, (_, i) => answer(0, false, { question: `t-${i}` }));
-  assert.equal(dashboard(log, at(1), 4).advice[0], 'Vào Luyện đề, bấm Luyện tập: 4 từ, 5 câu đang chờ.');
-  assert.equal(dashboard([], at(1), 4).advice[0], 'Vào Luyện đề, bấm Luyện tập: 4 từ đang chờ.');
+  assert.equal(dashboard(log, at(1), { words: 4, questions: 5 }).advice[0], 'Vào Luyện đề, bấm Luyện tập: 4 từ, 5 câu đang chờ.');
+  assert.equal(dashboard([], at(1), { words: 4, questions: 0 }).advice[0], 'Vào Luyện đề, bấm Luyện tập: 4 từ đang chờ.');
 });
 test('trying a question again on the results page changes no score and no schedule', () => {
   const log = [answer(0, false), answer(1, true)], redo = { ...base(2), type: 'redo', question: 't-101', choice: 1, correct: true } as LogEvent;

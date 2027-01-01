@@ -4,12 +4,12 @@ import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Too
 import { shortDate, titleOf, type Bank } from '../lib/client.ts';
 import { partName, partNote } from '../lib/parts.ts';
 import { dashboard, type DashboardData } from '../lib/progress.ts';
-import { useNow, useStore, useWords } from './hooks.ts';
+import { useNow, useStore, useRound } from './hooks.ts';
 import { Card, CardTitle } from './ui/card.tsx';
 
 const RECENT = 8, KINDS = 4;
 export function Dashboard({ bank, onResults }: { bank: Bank; onResults: (attempt: string) => void }) {
-  const { events } = useStore(), now = useNow(), words = useWords(bank).words.length, data = useMemo(() => dashboard(events, now, words), [events, now, words]);
+  const { events } = useStore(), now = useNow(), round = useRound(bank), words = round.words.length, questions = round.questions.length, data = useMemo(() => dashboard(events, now, { words, questions }), [events, now, words, questions]);
   const scored = data.tests.filter((t) => t.percent !== undefined);
   return (
     <div className="grid gap-4 lg:grid-cols-2">

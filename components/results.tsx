@@ -100,14 +100,15 @@ function Item({ entry }: { entry: Entry }) {
 }
 const saveRedo = (question: ExamQuestion, attempt: string, choice: number | null) =>
   void record({ type: 'redo', id: `redo-${attempt}-${question.id}`, t: Date.now(), device: device(), attempt, question: question.id, choice, correct: choice === question.answer });
+const DOUBLE_CLICK = 400; // the options appear where the button was, so the second click of a double click would choose one
 /** One more try before the answer is shown. It is saved for Claude to read, and never changes the score. */
 function Redo({ question, attempt }: { question: ExamQuestion; attempt: string }) {
-  const [trying, setTrying] = useState(false);
+  const [opened, setOpened] = useState<number>();
   const save = (choice: number | null) => saveRedo(question, attempt, choice);
-  if (!trying) return <div className="flex flex-wrap gap-2"><Button data-redo onClick={() => setTrying(true)}>Thử lại</Button><Button variant="outline" data-look onClick={() => save(null)}>Xem đáp án</Button></div>;
+  if (opened === undefined) return <div className="flex flex-wrap gap-2"><Button data-redo onClick={(e) => setOpened(e.timeStamp)}>Thử lại</Button><Button variant="outline" data-look onClick={() => save(null)}>Xem đáp án</Button></div>;
   return (
     <ul className="space-y-2">
-      {question.options.map((text, i) => <li key={i}><button type="button" data-redo-option={i} className="min-h-11 w-full rounded-md border border-control px-4 py-2.5 text-left outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50" onClick={() => save(i)}>{LETTERS[i]}{text && <>. <English>{text}</English></>}</button></li>)}
+      {question.options.map((text, i) => <li key={i}><button type="button" data-redo-option={i} className="min-h-11 w-full rounded-md border border-control px-4 py-2.5 text-left outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50" onClick={(e) => { if (e.timeStamp - opened > DOUBLE_CLICK) save(i); }}>{LETTERS[i]}{text && <>. <English>{text}</English></>}</button></li>)}
     </ul>
   );
 }

@@ -74,7 +74,9 @@ await page.waitForSelector(`${item(wrong)} [data-look]`);
 assert.equal(await page.locator(`${item(wrong)} [data-explain]`).count(), 0);
 assert.equal(await page.locator('.bg-good-soft').count(), 0);
 await shot(page, 'results-hidden');
-await page.click(`${item(wrong)} [data-redo]`);
+await page.dblclick(`${item(wrong)} [data-redo]`);
+await page.waitForTimeout(500);
+assert.equal(await page.locator('[data-redo-result]').count(), 0, 'a double click on the button chooses nothing');
 for (const width of [1024, 390, 320]) {
   await page.setViewportSize({ width, height: 740 });
   await fits(page, `trying again at ${width}px`);
@@ -108,10 +110,10 @@ await page.click('[data-home]');
 await page.waitForSelector('[data-choice=practise]:disabled'); // the misses are in Part 5, the focus is on Part 6
 await focusOn(page, [5], LR);
 await page.click('[data-page=practice]');
-// The blank question is about vocabulary, so a round starts with its four words: pinch is the answer.
+// The blank question is about vocabulary, so a round starts with its four words. Its answer is pinch, so that question waits for another day.
 const choice = async () => await page.textContent('[data-choice=practise]') ?? '';
 await page.waitForSelector('[data-choice=practise]:enabled');
-assert.match(await choice(), /4 từ, 2 câu từng sai/);
+assert.match(await choice(), /4 từ, 1 câu từng sai/);
 await page.click('[data-choice=practise]');
 const look = async (word: string, known: boolean) => {
   await page.waitForSelector(`[data-word="${word}"]`);
@@ -133,21 +135,18 @@ await page.setViewportSize(PHONE.viewport);
 await page.click('[data-known]');
 await look('glance', false);
 await page.click('[data-leave-words]');
-assert.match(await choice(), /2 từ, 2 câu từng sai/);
+assert.match(await choice(), /2 từ, 1 câu từng sai/);
 await page.click('[data-choice=practise]');
 await look('speech', true);
 await look('corner', true);
-for (const q of [wrong, blank]) {
-  await page.waitForSelector('[data-question]');
-  assert.equal(await page.locator('[data-clock]').count(), 0);
-  await page.click(`[data-jump="${id(q)}"]`).catch(() => {});
-  await page.click(`[data-question="${id(q)}"] [data-option="${q.answer}"]`);
-  if (q === wrong) await page.click('[data-next]');
-}
+await page.waitForSelector('[data-question]');
+assert.equal(await page.locator('[data-clock]').count(), 0);
+assert.equal(await page.locator('[data-question]').count(), 1);
+await page.click(`[data-question="${id(wrong)}"] [data-option="${wrong.answer}"]`);
 await page.click('[data-submit]');
 await page.click('[data-confirm]');
 await page.waitForSelector('[data-score]');
-assert.equal(await page.textContent('[data-score]'), '2/2');
+assert.equal(await page.textContent('[data-score]'), '1/1');
 await page.click('[data-home]');
 assert.match(await page.textContent('[data-choice=practise]') ?? '', /Hôm nay hết câu cần luyện/);
 await page.click('[data-page=dashboard]');

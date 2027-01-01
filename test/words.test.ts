@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dayOf } from '../lib/progress.ts';
-import { nextWords, vocabularyMisses, wordsToLearn, type Word } from '../lib/words.ts';
+import { dayOf, mistakes } from '../lib/progress.ts';
+import { nextWords, unspoiled, vocabularyMisses, wordsToLearn, type Word } from '../lib/words.ts';
 import type { Sources } from '../lib/screens.ts';
 import type { LogEvent, Option, PartId, Question, ReadPart } from '../lib/types.ts';
 
@@ -82,4 +82,11 @@ test('a round has five due words: answers first, then the ones left alone longes
   const words = [word('a', false, 9), word('b', false, 1), word('c', true, 5), word('d', true, 2), word('e', true, 0, today(3)), word('f', false, 3), word('g', false, 4)];
   assert.deepEqual(nextWords(words, today(2)).map((w) => w.word), ['d', 'c', 'b', 'f', 'g']);
   assert.equal(nextWords(words, today(3))[0].word, 'e');
+});
+test('a question waits for another day when its answer is a word of this round or of today', () => {
+  const log = [answer(0, 101), answer(0, 102), answer(0, 103)], words = list(log), left = (events: LogEvent[], round: Word[], day: number) => unspoiled(mistakes(events, today(day)), round, events, sources, today(day)).map((m) => m.question);
+  assert.deepEqual(left(log, [find(words, 'durable')!], 1), ['t-102', 't-103']);
+  assert.deepEqual(left(log, [find(words, 'only')!], 1), ['t-101', 't-102', 't-103'], 'a wrong option gives nothing away');
+  const looked = [...log, recall(1, 'quiet', false)];
+  assert.deepEqual([left(looked, [], 1), left(looked, [], 2)], [['t-101', 't-103'], ['t-101', 't-102', 't-103']]);
 });
