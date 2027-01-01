@@ -3,7 +3,7 @@ import { openAccountLog, readBank } from '../lib/account-log.ts';
 import { ALL_PARTS, partName } from '../lib/parts.ts';
 import { attemptsOf, currentFocus, dashboard, dayOf, mistakes } from '../lib/progress.ts';
 import { buildScreens, splitId } from '../lib/screens.ts';
-import type { AnswerEvent, DraftEvent, ExamQuestion, ListenTest, LogEvent, Screen, Step, SwTest, Test } from '../lib/types.ts';
+import type { AnswerEvent, DraftEvent, ExamQuestion, ListenTest, LogEvent, RecallEvent, RedoEvent, Screen, Step, SwTest, Test } from '../lib/types.ts';
 
 const MAX_WRONG = 60, percent = (right: number, total: number) => `${right}/${total} (${Math.round((100 * right) / Math.max(1, total))}%)`;
 type Find = (id: string) => { question: ExamQuestion; screen: Screen } | undefined;
@@ -29,6 +29,10 @@ export function summarise(events: LogEvent[], find: Find, days = 7, now = Date.n
     const found = find(e.question), option = (i?: number | null) => (i == null ? 'nothing' : `${'ABCD'[i]} ${found?.question.options[i] ?? ''}`.trim());
     lines.push(`${dayOf(e.t)} ${e.question} ${e.type === 'answer' ? `[${e.kind}] ` : ''}${Math.round(e.seconds)}s | ${found?.question.text || partName(e.part)} | chose ${option(e.choice)} | answer ${option(found?.question.answer)}`);
   }
+  const forgotten = [...Map.groupBy(events.filter((e): e is RecallEvent => e.type === 'recall' && !e.known && e.t > since), (e) => e.word)].sort((a, b) => b[1].length - a[1].length);
+  if (forgotten.length) lines.push(`\n# Words not remembered, last ${days} days`, ...forgotten.map(([word, l]) => `${word}${l.length > 1 ? ` x${l.length}` : ''}`));
+  const again = events.filter((e): e is RedoEvent & { choice: number } => e.type === 'redo' && e.choice !== null && e.t > since);
+  if (again.length) lines.push(`\n# Tried again on the results page, last ${days} days: right ${again.filter((e) => e.correct).length}/${again.length}`, ...again.map((e) => `${e.question} ${e.correct ? 'right' : 'WRONG'}, chose ${'ABCD'[e.choice]}`));
   for (const draft of events.filter((e): e is DraftEvent => e.type === 'draft' && e.t > since && Boolean(e.trace))) {
     const answers = events.filter((e): e is AnswerEvent => e.type === 'answer' && e.attempt === draft.attempt);
     if (answers.length) lines.push(`\n# What happened in ${draft.test}, ${dayOf(draft.t)}`, ...answers.map((a) => story(a, draft, find(a.question)?.screen.key ?? '')));
