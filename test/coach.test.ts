@@ -99,7 +99,8 @@ test('next steps', () => {
 
 test('replies that are refused', () => {
   const work = freshWork(Array.from({ length: 30 }, (_, i) => answer('a', 101 + i, 1)), index, 1000), next = 'Việc tiếp theo: Luyện đề > Luyện tập';
-  const refused = ['', `${'từ '.repeat(200)}\n${next}`, `# Nhận xét\n${next}`, `- Câu 107 đúng\n${next}`, 'Câu 107 và 109 làm tốt.', `Câu 131 sai.\n${next}`, `Xem câu 107, 109 và 140.\n${next}`, `Câu 140 từ loại.\n${next}`, `Câu số 140 sai.\n${next}`, `Câu 107 đến 140.\n${next}`, `Câu 107/140.\n${next}`, `Câu 107 (từ loại), 140 (thì).\n${next}`, `Từ loại (câu 140).\n${next}`];
+  assert.equal(problemWith(`${'từ '.repeat(230)}\n${next}`, work), null); // a little long is still worth reading
+  const refused = ['', `${'từ '.repeat(250)}\n${next}`, `# Nhận xét\n${next}`, `- Câu 107 đúng\n${next}`, 'Câu 107 và 109 làm tốt.', `Câu 131 sai.\n${next}`, `Xem câu 107, 109 và 140.\n${next}`, `Câu 140 từ loại.\n${next}`, `Câu số 140 sai.\n${next}`, `Câu 107 đến 140.\n${next}`, `Câu 107/140.\n${next}`, `Câu 107 (từ loại), 140 (thì).\n${next}`, `Từ loại (câu 140).\n${next}`];
   for (const text of refused) assert.ok(problemWith(text, work), text);
   const fine = ['Câu 107 và 109 làm tốt.', 'Mỗi câu 20 giây là đủ. Câu 107, 15 giây.', 'Part 5 nên giữ mỗi câu 20-30 giây.', 'Mỗi câu 20 đến 30 giây.', 'Câu 107, 109 và 2 câu bỏ trống.', 'Câu 107 và 3 câu khác bỏ trống.', 'Câu 107, 9s.', 'Từ loại (câu 107, 109) tốt.'];
   for (const text of fine) assert.equal(problemWith(`${text}\n${next}`, work), null, text);

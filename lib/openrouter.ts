@@ -6,9 +6,9 @@ export interface Written { text: string; model: string; failed: string[] }
 /** In the order they are tried. */
 export const MODELS: Model[] = [
   { id: 'anthropic/claude-sonnet-5.6', name: 'Claude Sonnet 5.6' },
-  { id: 'z-ai/glm-5.3:free', name: 'GLM 5.3' },
-  { id: 'google/gemma-4-31b-it:free', name: 'Gemma 4 31B' },
+  { id: 'particle-ai/particle-1:free', name: 'Particle 1' },
   { id: 'nvidia/nemotron-3-ultra-550b-a55b:free', name: 'Nemotron 3 Ultra' },
+  { id: 'z-ai/glm-5.3:free', name: 'GLM 5.3' },
 ];
 const URL = 'https://openrouter.ai/api/v1/chat/completions', TIMEOUT = 180_000;
 const MAX_TOKENS = 8000; // the reasoning of a model counts too

@@ -6,7 +6,7 @@ import { splitId } from './screens.ts';
 import { story } from './story.ts';
 import type { AnswerEvent, DraftEvent, FeedbackEvent, LogEvent, RecallEvent, RedoEvent, TestEntry } from './types.ts';
 
-const TRIES = 3, HOUR = 3600e3, MAX_MISSED = 60, MAX_WORDS = 200, MAX_TEXT = 4000, COMMENTS = 3, RECENT = 7 * 24 * HOUR, NOT_COUNTED = new Set(['easy', 'find']); // answered with help, or another task
+const TRIES = 3, HOUR = 3600e3, MAX_MISSED = 60, MAX_WORDS = 250, MAX_TEXT = 4000, COMMENTS = 3, RECENT = 7 * 24 * HOUR, NOT_COUNTED = new Set(['easy', 'find']); // answered with help, or another task
 /** One attempt at a test, an exercise or a practice round. `t`: when it was handed in. */
 export interface Work { attempt: string; title: string; t: number; answers: AnswerEvent[] }
 
