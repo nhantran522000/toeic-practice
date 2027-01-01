@@ -51,7 +51,7 @@ function GuideView({ question: { kind, options, answer, marks }, guide }: { ques
         )}
         <p className="font-semibold">{guide.drop.length > 0 ? 'Chọn' : 'Chọn luôn'} {withEnglish(guide.pick)}</p>
       </div>
-      {guide.translation && <p>Dịch câu: {guide.translation}</p>}
+      {guide.translation && <p>Dịch câu: {withEnglish(guide.translation)}</p>}
       <Legend marks={marks} />
     </div>
   );
