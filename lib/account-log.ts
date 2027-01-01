@@ -36,8 +36,8 @@ export function readBank<T>(name: string): T | undefined {
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : undefined;
 }
 
-/** `solution` is missing for Listening, Speaking and Writing. */
-export interface Found { question: ExamQuestion; screen: Screen; solution?: Question }
+/** `solution`: Parts 5 to 7 only. `spoken`: what the recording says, which the app itself never shows. */
+export interface Found { question: ExamQuestion; screen: Screen; solution?: Question; spoken?: string }
 /** Looks questions up in the bank; each test is read once. */
 export function questionFinder(): (id: string) => Found | undefined {
   const tests = new Map<string, { sources: Sources; screens: Screen[] }>(), listening = readBank<ListenTest[]>('listening') ?? [], sw = readBank<SwTest[]>('sw') ?? [];
@@ -45,6 +45,11 @@ export function questionFinder(): (id: string) => Found | undefined {
   return (id) => {
     const [test] = splitId(id), { sources, screens } = tests.get(test) ?? load(test);
     tests.set(test, { sources, screens });
-    for (const screen of screens) { const question = screen.questions.find((q) => q.id === id); if (question) return { question, screen, solution: solutionOf(id, sources) }; }
+    for (const screen of screens) { const question = screen.questions.find((q) => q.id === id); if (question) return { question, screen, solution: solutionOf(id, sources), spoken: spokenIn(question.n, sources) }; }
   };
+}
+function spokenIn(n: number, { listening }: Sources) {
+  const question = listening?.questions.find((q) => q.n === n), talk = listening?.talks.find((t) => t.questions.some((q) => q.n === n));
+  if (question) return [question.question, ...question.lines.map((line, i) => `${'ABCD'[i]}. ${line}`)].filter(Boolean).join('\n');
+  return talk?.lines.map((line) => line[2]).join('\n');
 }

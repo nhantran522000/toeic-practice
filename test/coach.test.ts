@@ -93,16 +93,29 @@ test('next steps', () => {
   assert.deepEqual(nextSteps([answer('a', 101, 1)], index, 1000), ['Luyện đề > Bài tập Claude giao: Bài 1', 'Luyện đề > Luyện tập', 'Luyện đề > Làm đề mới']);
   assert.deepEqual(nextSteps([answer('a', 101, 1, { test: 'ex', mode: 'practice', correct: true })], index, 1000), ['Luyện đề > Làm đề mới']);
   assert.deepEqual(nextSteps([], [], 1000), ['Luyện đề > Làm đề mới']);
+  const onlyPart7 = { id: 's', t: 2, device: 'd', attempt: 'settings', type: 'settings', LR: [7], SW: [] } as LogEvent;
+  assert.deepEqual(nextSteps([answer('a', 101, 1), onlyPart7], [], 1000), ['Luyện đề > Làm đề mới']); // the app would offer no round
 });
 
 test('replies that are refused', () => {
   const work = freshWork(Array.from({ length: 30 }, (_, i) => answer('a', 101 + i, 1)), index, 1000), next = 'Việc tiếp theo: Luyện đề > Luyện tập';
-  const refused = ['', `${'từ '.repeat(200)}\n${next}`, `# Nhận xét\n${next}`, `- Câu 107 đúng\n${next}`, 'Câu 107 và 109 làm tốt.', `Câu 131 sai.\n${next}`, `Xem câu 107, 109 và 140.\n${next}`, `Câu 140 từ loại.\n${next}`];
+  const refused = ['', `${'từ '.repeat(200)}\n${next}`, `# Nhận xét\n${next}`, `- Câu 107 đúng\n${next}`, 'Câu 107 và 109 làm tốt.', `Câu 131 sai.\n${next}`, `Xem câu 107, 109 và 140.\n${next}`, `Câu 140 từ loại.\n${next}`, `Câu số 140 sai.\n${next}`, `Câu 107 đến 140.\n${next}`, `Câu 107/140.\n${next}`, `Câu 107 (từ loại), 140 (thì).\n${next}`, `Từ loại (câu 140).\n${next}`];
   for (const text of refused) assert.ok(problemWith(text, work), text);
-  for (const text of [`Câu 107 và 109 làm tốt.\n${next}`, `Mỗi câu 20 giây là đủ. Câu 107, 15 giây.\n${next}`]) assert.equal(problemWith(text, work), null);
+  const fine = ['Câu 107 và 109 làm tốt.', 'Mỗi câu 20 giây là đủ. Câu 107, 15 giây.', 'Part 5 nên giữ mỗi câu 20-30 giây.', 'Mỗi câu 20 đến 30 giây.', 'Câu 107, 109 và 2 câu bỏ trống.', 'Câu 107 và 3 câu khác bỏ trống.', 'Câu 107, 9s.', 'Từ loại (câu 107, 109) tốt.'];
+  for (const text of fine) assert.equal(problemWith(`${text}\n${next}`, work), null, text);
 });
 
 test('tidy removes bold marks', () => {
   assert.equal(tidy('\n**Câu 107**: `our`\n'), 'Câu 107: our');
   assert.equal(tidy('câu'.normalize('NFD')), 'câu');
+  assert.equal(tidy('- Câu 107\n* Câu 109\n3. Việc tiếp theo: nghỉ'), '• Câu 107\n• Câu 109\nViệc tiếp theo: nghỉ');
+});
+
+test('the prompt shows a passage or recording once, above its questions', () => {
+  const finder = (id: string): Found => { const found = find(id), key = Number(id.split('-')[1]) < 103 ? 'one-101' : 'one-103'; return { ...found, screen: { ...found.screen, key, passage: `Passage ${key}.` } }; };
+  const user = promptFor([101, 102, 103].map((n) => answer('a', n, 1)), finder);
+  assert.deepEqual([user.split('Passage one-101.').length, user.split('Passage one-103.').length], [2, 2]);
+  const spoken = (id: string): Found => { const found = find(id); return { ...found, solution: undefined, question: { ...found.question, text: '', options: ['', '', ''] }, spoken: 'Where is it?\nA. Here.' }; };
+  const listening = promptFor([answer('a', 101, 1)], spoken);
+  assert.ok(listening.includes('Where is it?\nA. Here.') && !listening.includes('A.  |'), listening);
 });

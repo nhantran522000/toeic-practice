@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { beforeEach } from 'node:test';
+import { questionFinder } from '../lib/account-log.ts';
 import { freshWork } from '../lib/coach.ts';
 import { openEventLog } from '../lib/event-log.ts';
 import type { AnswerEvent, FeedbackEvent, LogEvent } from '../lib/types.ts';
@@ -73,4 +74,12 @@ test('a bad night is tried three times and reported once', async () => {
   assert.deepEqual([tries, said], [3, ['down']]);
   await night(state, NOW + 864e5, async () => ({ text: GOOD, model: 'B', failed: ['A: down'] }), (line) => said.push(line));
   assert.deepEqual(said.slice(1), ['Saved feedback by B. Skipped: A: down']);
+});
+
+test('the finder gives the words of a recording', () => {
+  const find = questionFinder(), bank = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../sample/listening.json'), 'utf8'));
+  const two = bank[0].questions.find((q: { part: number }) => q.part === 2), talk = bank[0].talks[0];
+  assert.equal(find(`${bank[0].id}-${two.n}`)?.spoken, [two.question, ...two.lines.map((l: string, i: number) => `${'ABCD'[i]}. ${l}`)].join('\n'));
+  assert.equal(find(`${bank[0].id}-${talk.questions[0].n}`)?.spoken, talk.lines.map((l: [number, number, string]) => l[2]).join('\n'));
+  assert.equal(find('sample-1-101')?.spoken, undefined);
 });

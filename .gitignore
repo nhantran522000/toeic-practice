@@ -9,3 +9,6 @@ next-env.d.ts
 
 # Private question bank; see "Question bank" in the README
 /tests-data
+
+# Key for the nightly feedback
+/coach.env
