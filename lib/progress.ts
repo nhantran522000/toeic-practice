@@ -3,12 +3,18 @@ import { ALL_PARTS, isSw, partName, partsOf } from './parts.ts';
 import type { AnswerEvent, DraftEvent, FeedbackEvent, GradeEvent, LogEvent, Mode, PartId, ResponseEvent, Section, SettingsEvent } from './types.ts';
 
 export const STREAK = 5; // right answers in a row, on different days, that clear a mistake
-export const ROUND = 10; // questions in one practice round
+export const GAPS = [1, 3, 7, 14]; // days of rest after each right answer but the last
+export const ROUND = 5; // questions in one practice round
 const CHART_DAYS = 14, MIN_FOR_ADVICE = 10;
 
 export const dayOf = (time: number | Date) => {
   const d = new Date(time), pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
+export const dayAfter = (day: string, n: number) => {
+  const [year, month, date] = day.split('-').map(Number);
+  return dayOf(new Date(year, month - 1, date + n));
 };
 
 /** `correct` is null while a reply waits for its grade. */
@@ -36,22 +42,25 @@ export function attemptsOf(events: LogEvent[]): Attempt[] {
   return list.sort((a, b) => a.t - b.t || (a.question < b.question ? -1 : 1));
 }
 
-/** `streak`: days in a row answered right. `due`: can be practised today. `waiting`: the last reply has no grade yet. */
+/** `streak`: right answers in a row, on different days. `due`: has rested long enough to be practised today. `waiting`: the last reply has no grade yet. */
 export interface Mistake { question: string; part: PartId; kind: string; streak: number; last: number; due: boolean; waiting: boolean }
 
 export function mistakes(events: LogEvent[], today: string): Mistake[] {
-  const open = new Map<string, Mistake & { counted: string }>();
+  const open = new Map<string, Mistake & { counted: string; next: string }>();
   for (const a of attemptsOf(events)) {
     if (a.part === 'S1') continue; // reading aloud is about pronunciation, which nobody grades here
     const item = open.get(a.question);
-    if (a.correct === false) { open.set(a.question, { question: a.question, part: a.part, kind: a.kind || item?.kind || '', streak: 0, last: a.t, due: true, waiting: false, counted: '' }); continue; }
+    if (a.correct === false) { open.set(a.question, { question: a.question, part: a.part, kind: a.kind || item?.kind || '', streak: 0, last: a.t, due: true, waiting: false, counted: '', next: '' }); continue; }
     if (!item) continue;
     item.last = a.t;
     item.waiting = a.correct === null;
-    if (a.correct && item.counted !== dayOf(a.t)) { item.streak++; item.counted = dayOf(a.t); }
-    if (item.streak >= STREAK) open.delete(a.question);
+    if (a.correct && item.counted !== dayOf(a.t)) {
+      item.counted = dayOf(a.t);
+      if (++item.streak === STREAK) open.delete(a.question);
+      else item.next = dayAfter(item.counted, GAPS[item.streak - 1]);
+    }
   }
-  return [...open.values()].map(({ counted, ...m }) => ({ ...m, due: !m.waiting && counted !== today }));
+  return [...open.values()].map(({ question, part, kind, streak, last, waiting, next }) => ({ question, part, kind, streak, last, waiting, due: !waiting && today >= next }));
 }
 /** The next practice round: the questions left alone longest. */
 export const nextRound = (list: Mistake[], parts: PartId[]) => list.filter((m) => m.due && parts.includes(m.part)).sort((a, b) => a.last - b.last).slice(0, ROUND);

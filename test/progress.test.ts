@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { currentFocus, dashboard, dayOf, mistakes, nextRound, openDraft, solvedParts } from '../lib/progress.ts';
+import { currentFocus, dashboard, dayAfter, dayOf, mistakes, nextRound, openDraft, solvedParts } from '../lib/progress.ts';
 import type { LogEvent, PartId } from '../lib/types.ts';
 
 const DAY = 864e5, START = new Date(2026, 0, 5, 10).getTime(), at = (day: number) => START + day * DAY, today = (day: number) => dayOf(at(day));
@@ -20,6 +20,15 @@ test('only one right answer a day counts, and the question rests until tomorrow'
   assert.deepEqual([open.streak, open.due], [1, false]);
   assert.equal(mistakes(log, today(2))[0].due, true);
 });
+test('a right answer rests the question for 1, 3, 7, then 14 days', () => {
+  const right = [1, 2, 5, 12], log = [answer(0, false), ...right.map((d) => answer(d, true))];
+  for (const [i, next] of [2, 5, 12, 26].entries()) {
+    const soFar = log.slice(0, i + 2);
+    assert.deepEqual([mistakes(soFar, today(next - 1))[0].due, mistakes(soFar, today(next))[0].due], [false, true]);
+  }
+  assert.deepEqual(mistakes([...log, answer(26, true)], today(26)), []);
+});
+test('days are counted across months', () => assert.deepEqual([dayAfter('2026-12-31', 1), dayAfter('2027-02-27', 3)], ['2027-01-01', '2027-03-02']));
 test('a miss starts again from zero, also after the mistake was cleared', () => {
   const cleared = [answer(0, false), ...[1, 2, 3, 4, 5].map((d) => answer(d, true))];
   assert.equal(mistakes([...cleared.slice(0, 4), answer(4, false)], today(5))[0].streak, 0);
@@ -42,9 +51,9 @@ test('a blank reply is a miss without a grade, but reading aloud is never practi
   assert.equal(mistakes([reply(0, 'r', { text: undefined })], today(0)).length, 1);
   assert.deepEqual(mistakes([reply(0, 'r', { text: undefined, part: 'S1', question: 'sw-1-S1' })], today(0)), []);
 });
-test('a round has ten questions of the chosen parts, the longest untouched first', () => {
+test('a round has five questions of the chosen parts, the longest untouched first', () => {
   const log = Array.from({ length: 14 }, (_, i) => answer(14 - i, false, { question: `t-${i}`, part: i === 13 ? 7 : 5 })), round = nextRound(mistakes(log, today(20)), [5]);
-  assert.deepEqual([round.length, round[0].question], [10, 't-12']);
+  assert.deepEqual([round.length, round[0].question], [5, 't-12']);
 });
 test('settings: the newest wins, unknown or empty choices mean everything', () => {
   const save = (day: number, LR: PartId[]) => ({ ...base(day), type: 'settings', LR, SW: [] }) as LogEvent;
@@ -67,6 +76,6 @@ test('the dashboard counts days, parts, mistakes and gives advice', () => {
   assert.deepEqual([data.days.length, data.days.at(-1)!.count, data.days.at(-2)!.count, data.waiting], [14, 1, 10, 1]);
   assert.deepEqual(data.parts, [{ part: 5, right: 3, total: 10 }]);
   assert.deepEqual(data.mistakes, [{ part: 5, count: 7, kinds: [['Thì', 7]] }]);
-  assert.match(data.advice.join('\n'), /7 câu đang chờ[^]*Part 5 đúng 30%[^]*1 câu Speaking, Writing/);
+  assert.match(data.advice.join('\n'), /5 câu đang chờ[^]*Part 5 đúng 30%[^]*1 câu Speaking, Writing/);
   assert.equal(dashboard([], at(1)).advice.length, 1);
 });
