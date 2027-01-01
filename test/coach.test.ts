@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { freshWork, lastMidnight, mayTry, resultLines } from '../lib/coach.ts';
-import type { AnswerEvent, FeedbackEvent, TestEntry } from '../lib/types.ts';
+import type { Found } from '../lib/account-log.ts';
+import { buildPrompt, freshWork, lastMidnight, mayTry, nextSteps, problemWith, resultLines, tidy } from '../lib/coach.ts';
+import type { AnswerEvent, DraftEvent, FeedbackEvent, LogEvent, Question, TestEntry } from '../lib/types.ts';
 
 const counts = { 5: 30, 6: 0, 7: 0 };
 const index: TestEntry[] = [{ id: 'one', title: 'Sample Test', counts }, { id: 'ex', title: 'Bài 1', counts: { 5: 0, 6: 0, 7: 0 }, exercise: true }];
@@ -55,4 +56,53 @@ test('three tries a night, an hour apart', () => {
   assert.equal(mayTry([ago(60)], now), true);
   assert.equal(mayTry([ago(170), ago(120), ago(61)], now), false);
   assert.equal(mayTry([ago(400), ago(300), ago(200)], now), true);
+});
+
+const find = (id: string): Found => {
+  const n = Number(id.split('-')[1]), options: Question['options'] = [['glad', 'adj', 'vui'], ['gladly', 'adv', 'vui vẻ'], ['gladden', 'v', 'làm vui'], ['gladness', 'n', 'niềm vui']];
+  const question = { id, n, part: 5 as const, text: `Sentence ${n} _____.`, options: options.map((o) => o[0]), answer: 1, kind: 'Từ loại' };
+  return { question, screen: { key: id, test: 'one', part: 5, questions: [question] }, solution: { n, text: question.text, options, answer: 1, kind: 'Từ loại', steps: [`Bước ${n}`], explanation: `Lời giải ${n}.`, marks: [] } };
+};
+const promptFor = (events: LogEvent[], finder: (id: string) => Found | undefined = find) => buildPrompt(events, freshWork(events, index, 1000), ['Luyện đề > Làm đề mới'], finder, 1000).user;
+
+test('the prompt holds the solution of missed questions only', () => {
+  const draft = { id: 'draft-a', t: 1, device: 'd', attempt: 'a', type: 'draft', test: 'one', answers: {}, position: 0, times: {}, notes: { 'one-103': 'trước có by' } } as DraftEvent;
+  const user = promptFor([draft, answer('a', 101, 1, { correct: true, choice: 1 }), answer('a', 102, 1), answer('a', 103, 1, { choice: null })]);
+  assert.ok(!user.includes('Lời giải 101.') && user.includes('Lời giải 102.') && user.includes('Lời giải 103.'), user);
+  assert.match(user, /one-103 BLANK 9s \| note: trước có by/);
+  assert.match(user, /Sample Test: đúng 1\/3/);
+  assert.match(user, /B\. gladly \(adv: vui vẻ\)/);
+  assert.match(user, /Luyện đề > Làm đề mới/);
+});
+
+test('the prompt holds the newest three comments', () => {
+  const user = promptFor([1, 2, 3, 4].map((t): LogEvent => feedback(t)).concat(answer('a', 101, 10)));
+  assert.ok(!user.includes('Nhận xét 1\n') && ['Nhận xét 2', 'Nhận xét 3', 'Nhận xét 4'].every((text) => user.includes(text)), user);
+});
+
+test('a question that left the bank does not stop the prompt', () => {
+  assert.match(promptFor([answer('a', 101, 1)], () => undefined), /one-101/);
+});
+
+test('the prompt holds at most 60 missed questions', () => {
+  const user = promptFor(Array.from({ length: 70 }, (_, i) => answer('a', 101 + i, 1)));
+  assert.equal(user.match(/Lời giải \d+\./g)?.length, 60);
+});
+
+test('next steps', () => {
+  assert.deepEqual(nextSteps([answer('a', 101, 1)], index, 1000), ['Luyện đề > Bài tập Claude giao: Bài 1', 'Luyện đề > Luyện tập', 'Luyện đề > Làm đề mới']);
+  assert.deepEqual(nextSteps([answer('a', 101, 1, { test: 'ex', mode: 'practice', correct: true })], index, 1000), ['Luyện đề > Làm đề mới']);
+  assert.deepEqual(nextSteps([], [], 1000), ['Luyện đề > Làm đề mới']);
+});
+
+test('replies that are refused', () => {
+  const work = freshWork(Array.from({ length: 30 }, (_, i) => answer('a', 101 + i, 1)), index, 1000), next = 'Việc tiếp theo: Luyện đề > Luyện tập';
+  const refused = ['', `${'từ '.repeat(200)}\n${next}`, `# Nhận xét\n${next}`, `- Câu 107 đúng\n${next}`, 'Câu 107 và 109 làm tốt.', `Câu 131 sai.\n${next}`, `Xem câu 107, 109 và 140.\n${next}`, `Câu 140 từ loại.\n${next}`];
+  for (const text of refused) assert.ok(problemWith(text, work), text);
+  for (const text of [`Câu 107 và 109 làm tốt.\n${next}`, `Mỗi câu 20 giây là đủ. Câu 107, 15 giây.\n${next}`]) assert.equal(problemWith(text, work), null);
+});
+
+test('tidy removes bold marks', () => {
+  assert.equal(tidy('\n**Câu 107**: `our`\n'), 'Câu 107: our');
+  assert.equal(tidy('câu'.normalize('NFD')), 'câu');
 });

@@ -4,8 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { dataDir } from './data-dir.ts';
+import { ALL_PARTS } from './parts.ts';
+import { buildScreens, solutionOf, splitId, type Sources } from './screens.ts';
 import { testsDir } from './test-bank.ts';
-import type { LogEvent } from './types.ts';
+import type { ExamQuestion, ListenTest, LogEvent, Question, Screen, SwTest, Test } from './types.ts';
 
 /** The email may be left out while there is only one account. */
 export function openAccountLog(email?: string) {
@@ -32,4 +34,17 @@ export const serverEvent = (kind: string) => ({ id: `${kind}-${crypto.randomUUID
 export function readBank<T>(name: string): T | undefined {
   const file = path.join(testsDir(path.join(import.meta.dirname, '..')), `${name}.json`);
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : undefined;
+}
+
+/** `solution` is missing for Listening, Speaking and Writing. */
+export interface Found { question: ExamQuestion; screen: Screen; solution?: Question }
+/** Looks questions up in the bank; each test is read once. */
+export function questionFinder(): (id: string) => Found | undefined {
+  const tests = new Map<string, { sources: Sources; screens: Screen[] }>(), listening = readBank<ListenTest[]>('listening') ?? [], sw = readBank<SwTest[]>('sw') ?? [];
+  const load = (id: string) => { const sources = { reading: readBank<Test>(id), listening: listening.find((t) => t.id === id), sw: sw.find((t) => t.id === id) }; return { sources, screens: buildScreens(sources, ALL_PARTS) }; };
+  return (id) => {
+    const [test] = splitId(id), { sources, screens } = tests.get(test) ?? load(test);
+    tests.set(test, { sources, screens });
+    for (const screen of screens) { const question = screen.questions.find((q) => q.id === id); if (question) return { question, screen, solution: solutionOf(id, sources) }; }
+  };
 }

@@ -1,9 +1,9 @@
 // node scripts/log.ts [days] [email]   Summarise an account's log (default: 7 days; the email can be left out while there is only one account). Read-only.
-import { openAccountLog, readBank } from '../lib/account-log.ts';
-import { ALL_PARTS, partName } from '../lib/parts.ts';
+import { openAccountLog, questionFinder } from '../lib/account-log.ts';
+import { partName } from '../lib/parts.ts';
 import { attemptsOf, currentFocus, dashboard, dayOf, mistakes } from '../lib/progress.ts';
-import { buildScreens, splitId } from '../lib/screens.ts';
-import type { AnswerEvent, DraftEvent, ExamQuestion, ListenTest, LogEvent, RecallEvent, RedoEvent, Screen, Step, SwTest, Test } from '../lib/types.ts';
+import { story } from '../lib/story.ts';
+import type { AnswerEvent, DraftEvent, ExamQuestion, LogEvent, RecallEvent, RedoEvent, Screen } from '../lib/types.ts';
 
 const MAX_WRONG = 60, percent = (right: number, total: number) => `${right}/${total} (${Math.round((100 * right) / Math.max(1, total))}%)`;
 type Find = (id: string) => { question: ExamQuestion; screen: Screen } | undefined;
@@ -39,26 +39,9 @@ export function summarise(events: LogEvent[], find: Find, days = 7, now = Date.n
   }
   return lines.join('\n');
 }
-/** One line per question: result, time, every option chosen in order, and what else the learner did there. */
-function story(answer: AnswerEvent, { trace = [], notes = {} }: DraftEvent, screen: string) {
-  const here = trace.filter(([, , on]) => on === screen || on === answer.question), did = (action: Step[1]) => here.filter((s) => s[1] === action), chosen = did('choose').filter((s) => s[2] === answer.question);
-  const opened = chosen[0] && here.findLast((s) => (s[1] === 'open' || s[1] === 'start') && s[0] <= chosen[0][0]), selected = [...new Set(did('select').map((s) => s[3]))];
-  return [
-    `${answer.question} ${answer.choice === null ? 'BLANK' : answer.correct ? 'right' : 'WRONG'} ${Math.round(answer.seconds)}s`,
-    chosen.length && `chose ${chosen.map((s) => 'ABCD'[Number(s[3])]).join(' > ')}${opened ? `, first after ${Math.round((chosen[0][0] - opened[0]) / 1000)}s` : ''}`,
-    did('open').length + did('start').length > 1 && `opened ${did('open').length + did('start').length} times`,
-    did('flag').length > did('unflag').length && 'flagged', did('away').length && `left the page ${did('away').length} times`,
-    selected.length && `selected: ${selected.join(' / ')}`, notes[screen]?.trim() && `note: ${notes[screen].trim().replace(/\s+/g, ' ')}`,
-  ].filter(Boolean).join(' | ');
-}
 
 if (process.argv[1] === import.meta.filename) {
-  const log = openAccountLog(process.argv[3]), screens = new Map<string, Screen[]>(), listening = readBank<ListenTest[]>('listening') ?? [], sw = readBank<SwTest[]>('sw') ?? [];
-  const find: Find = (id) => {
-    const [test] = splitId(id), list = screens.get(test) ?? buildScreens({ reading: readBank<Test>(test), listening: listening.find((t) => t.id === test), sw: sw.find((t) => t.id === test) }, ALL_PARTS);
-    screens.set(test, list);
-    for (const screen of list) { const question = screen.questions.find((q) => q.id === id); if (question) return { question, screen }; }
-  };
-  console.log(`${log.name}\n${summarise(log.events, find, Number(process.argv[2]) || 7)}`);
+  const log = openAccountLog(process.argv[3]);
+  console.log(`${log.name}\n${summarise(log.events, questionFinder(), Number(process.argv[2]) || 7)}`);
   log.close();
 }
