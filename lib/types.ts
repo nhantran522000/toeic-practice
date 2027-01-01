@@ -58,8 +58,12 @@ export interface DraftEvent extends BaseEvent {
   type: 'draft'; test: string; section?: Section; parts?: PartId[]; answers: Record<string, Reply>;
   position: number; times: Record<string, number>; flags?: string[]; heard?: string[]; notes?: Record<string, string>; trace?: Step[]; discarded?: boolean;
 }
+/** One look at a word during practice; `word` is in lower case. */
+export interface RecallEvent extends BaseEvent { type: 'recall'; word: string; known: boolean }
+/** A missed question on the results page: tried again, or (`choice` null) only looked up. Never part of a score. */
+export interface RedoEvent extends BaseEvent { type: 'redo'; question: string; choice: number | null; correct: boolean }
 interface OldListenEvent extends BaseEvent { type: 'listen'; question: string; part: ListenPart; choice: number; correct: boolean; seconds: number }
 interface OldEvent extends BaseEvent { type: 'lookup' | 'word' | 'play' | 'round' }
-export type LogEvent = AnswerEvent | ResponseEvent | GradeEvent | FeedbackEvent | SettingsEvent | SubmitEvent | DraftEvent | OldListenEvent | OldEvent;
+export type LogEvent = AnswerEvent | ResponseEvent | GradeEvent | FeedbackEvent | SettingsEvent | SubmitEvent | DraftEvent | RecallEvent | RedoEvent | OldListenEvent | OldEvent;
 export interface EventPage { server: string; events: LogEvent[]; cursor: number; more: boolean }
 export interface AppendResult { server: string; saved: number; rejected: (string | null)[] }

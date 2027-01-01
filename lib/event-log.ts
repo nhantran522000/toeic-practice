@@ -19,6 +19,8 @@ const Event = z.discriminatedUnion('type', [
   z.looseObject({ type: z.literal('settings'), ...base, LR: parts, SW: parts }),
   z.looseObject({ type: z.literal('submit'), ...base }),
   z.looseObject({ type: z.literal('draft'), ...base }),
+  z.looseObject({ type: z.literal('recall'), ...base, word: z.string(), known: z.boolean() }),
+  z.looseObject({ type: z.literal('redo'), ...base, question: z.string(), choice: z.number().nullable(), correct: z.boolean() }),
   // Written by earlier versions of the app; a device may still hold unsent ones.
   z.looseObject({ type: z.literal('lookup'), ...base, word: z.string(), found: z.boolean() }),
   z.looseObject({ type: z.literal('word'), ...base, word: z.string(), known: z.boolean() }),

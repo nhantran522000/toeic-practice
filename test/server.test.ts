@@ -64,6 +64,11 @@ test('browsers cannot write grades or feedback', async () => {
   const res = await (await post([{ id: 'g', t: 1, type: 'grade', attempt: 'a', response: 'r', score: 3, max: 3, passed: true, comment: '' }, { id: 'f', t: 1, type: 'feedback', attempt: 'a', text: 'x' }])).json();
   assert.deepEqual(res.rejected, ['g', 'f']);
 });
+test('words looked at and questions tried again are saved', async () => {
+  const at = { t: 1, attempt: 'a' }, list = [{ ...at, id: 'w1', type: 'recall', word: 'quiet', known: true }, { ...at, id: 'w2', type: 'recall', word: 'quiet' }, { ...at, id: 'r1', type: 'redo', question: 't-101', choice: 2, correct: true }, { ...at, id: 'r2', type: 'redo', question: 't-102', choice: null, correct: false }];
+  const res = await (await post(list, undefined, friend)).json();
+  assert.deepEqual([res.saved, res.rejected], [3, ['w2']]);
+});
 let start = 0;
 const post = (body: unknown, type = 'application/json', cookie = learner) => saveEvents(new Request('http://localhost/api/events', { method: 'POST', headers: { 'content-type': type, cookie }, body: typeof body === 'string' ? body : JSON.stringify(body) }));
 const read = async (after = start, cookie = learner) => (await readEvents(new Request(`http://localhost/api/events?after=${after}`, { headers: { cookie } }))).json();
