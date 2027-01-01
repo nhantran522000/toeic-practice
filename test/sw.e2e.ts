@@ -60,6 +60,7 @@ await shot(page, 'sw-results');
 await page.click('[data-home]');
 await page.click('[data-page=dashboard]');
 assert.match(await page.textContent('[data-feedback], main') ?? '', /Tuần này viết đều hơn/);
+assert.ok(!/Claude/.test(await page.textContent('[data-feedback]') ?? 'Claude')); // any model may have written it
 await shot(page, 'dashboard-desktop');
 assert.match(script('log', ['7']), /Waiting for a grade: 2/);
 await page.click('[data-page=practice]');

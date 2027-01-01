@@ -7,7 +7,7 @@ An installable web app for taking TOEIC practice tests in all four skills. The i
 - **Test:** the passage on the left, the questions on the right, a map of all questions, and a clock. Next to each question there is room for a note. The app also records what you do during a test (questions opened, answers changed, text selected, leaving the page), and `scripts/log.ts` lists it with the notes. Nothing tells right from wrong until you submit. In the results you can try a missed question once more before its answer is shown; that never changes the score. Recordings play once; spoken replies follow the preparation and answer times of the real test.
 - **Settings:** the parts to focus on, and signing out.
 
-It works offline (recordings need a connection), keeps answers in the browser, and syncs them when the server is reachable. Speaking and Writing are graded by hand: `scripts/grade.ts` lists the replies and saves scores, `scripts/feedback.ts` puts a message on the dashboard. The app itself calls no AI service.
+It works offline (recordings need a connection), keeps answers in the browser, and syncs them when the server is reachable. Speaking and Writing are graded by hand: `scripts/grade.ts` lists the replies and saves scores, `scripts/feedback.ts` puts a message on the dashboard. The web app itself calls no AI service; the optional coach container does.
 
 ## Run it
 
@@ -26,6 +26,23 @@ Anyone who can reach the server can sign in with a Google account, and every acc
 Signing in needs a Google OAuth client: create an OAuth client of the type "Web application" in Google Cloud with the redirect address `https://<your address>/api/auth/callback/google`, save the downloaded file as `data/google.json`, and restart the server.
 
 `./deploy.sh <ssh-host>` builds the app, copies it to a Linux machine and runs it there with Docker Compose. The server needs Docker, and Node 22.18 or later for the scripts. The accounts and logs (`data/`) and the question bank (`tests-data/`) stay in the app's folder on the server and are mounted into the container, never copied into the image. To try a build next to the live one, use another port and folder: `PORT=8788 ./deploy.sh <ssh-host> toeic-practice-trial`.
+
+### Nightly feedback
+
+The `coach` service in `compose.yaml` writes feedback at 00:00, or as soon as the machine is on again, when something was handed in since the last feedback. It sends the answers, notes and worked solutions to a model on [OpenRouter](https://openrouter.ai), never the name or email. A reply that is too long or names a question that was not in the work is refused, and the next model in `lib/openrouter.ts` is asked; the last ones are free. Without a key the service does nothing.
+
+To turn it on, create `coach.env` in the app's folder on the server (`chmod 600`) and run `docker compose up -d coach`:
+
+```sh
+OPENROUTER_API_KEY=...
+COACH_EMAIL=...        # whose work to read; needed once there is more than one account
+```
+
+```sh
+docker compose exec coach node --no-warnings scripts/coach.ts now              # write it right away
+docker compose run --rm coach node --no-warnings scripts/coach.ts try <model>  # only print what a model would write
+docker compose logs coach                                                      # what was saved, and which models failed
+```
 
 ## Question bank
 
@@ -62,6 +79,7 @@ The app is one static page that runs entirely in the browser, because it has to 
 | `lib/exam-state.ts` | The test being taken |
 | `lib/progress.ts`, `lib/score.ts` | Mistakes, practice rounds, dashboard, scores; no DOM |
 | `lib/store.ts` | Local log in IndexedDB, and sync |
+| `lib/coach.ts`, `lib/openrouter.ts`, `scripts/coach.ts` | Nightly feedback: what is new, the prompt and its check; the models; the schedule |
 | `lib/event-log.ts`, `lib/auth.ts` | SQLite storage, daily backups, accounts |
 | `scripts/log.ts`, `scripts/feedback.ts`, `scripts/grade.ts` | Run on the server: log summary, feedback, grades |
 

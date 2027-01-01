@@ -14,8 +14,8 @@ export function Dashboard({ bank, onResults }: { bank: Bank; onResults: (attempt
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Card className="lg:col-span-2" data-feedback>
-        <CardTitle>Nhận xét của Claude</CardTitle>
-        {data.feedback ? <><p className="whitespace-pre-line">{data.feedback.text}</p><p className="mt-2 text-sm text-muted-foreground">Viết ngày {shortDate(data.feedback.t)}</p></> : <p className="text-muted-foreground">Chưa có nhận xét. Nhắn Claude xem bài khi bạn cần.</p>}
+        <CardTitle>Nhận xét</CardTitle>
+        {data.feedback ? <><p className="whitespace-pre-line">{data.feedback.text}</p><p className="mt-2 text-sm text-muted-foreground">Viết ngày {shortDate(data.feedback.t)}{data.feedback.model && ` · ${data.feedback.model}`}</p></> : <p className="text-muted-foreground">Chưa có nhận xét. Nộp bài hôm nay, sau 00:00 sẽ có nhận xét.</p>}
       </Card>
       <Card className="lg:col-span-2" data-advice>
         <CardTitle>Nên làm gì tiếp</CardTitle>
