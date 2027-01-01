@@ -11,7 +11,7 @@ import { night, review } from '../scripts/coach.ts';
 
 const GOOD = 'Câu 101 chọn nhanh.\nViệc tiếp theo: Luyện đề > Luyện tập', NOW = new Date(2027, 0, 2, 0, 1).getTime(), models = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }];
 let dir = '';
-const withLog = <T>(use: (log: ReturnType<typeof openEventLog>) => T) => { const log = openEventLog(path.join(dir, 'log.sqlite')); try { return use(log); } finally { log.close(); } };
+const withLog = <T>(action: (log: ReturnType<typeof openEventLog>) => T) => { const log = openEventLog(path.join(dir, 'log.sqlite')); try { return action(log); } finally { log.close(); } };
 const events = (user = 'u1') => withLog((log) => log.read(user, 0).events as LogEvent[]), feedback = (user?: string) => events(user).filter((e): e is FeedbackEvent => e.type === 'feedback');
 const handIn = (attempt: string, t: number, user = 'u1') => withLog((log) => log.append(user, [101, 102].map((n): AnswerEvent => ({ id: `${attempt}-${n}`, t, device: 'd', attempt, type: 'answer', mode: 'exam', question: `sample-1-${n}`, part: 5, kind: 'Từ loại', choice: 1, correct: n === 101, seconds: 9 }))));
 const addAccount = (id: string, name: string, email: string) => { const db = new DatabaseSync(path.join(dir, 'accounts.sqlite')); db.exec('CREATE TABLE IF NOT EXISTS user(id, name, email, createdAt)'); db.prepare('INSERT INTO user VALUES(?, ?, ?, ?)').run(id, name, email, id); db.close(); };
