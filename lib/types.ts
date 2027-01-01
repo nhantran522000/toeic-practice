@@ -44,8 +44,8 @@ export interface AnswerEvent extends BaseEvent { type: 'answer'; mode: Mode | Ol
 export interface ResponseEvent extends BaseEvent { type: 'response'; mode: Mode; question: string; part: SwPart; text?: string; recording?: string; seconds: number }
 /** Written on the server by scripts/grade.ts. */
 export interface GradeEvent extends BaseEvent { type: 'grade'; response: string; score: number; max: number; passed: boolean; comment: string; sample?: string }
-/** Written on the server by scripts/feedback.ts. */
-export interface FeedbackEvent extends BaseEvent { type: 'feedback'; text: string }
+/** Written on the server, by hand with scripts/feedback.ts or every night by scripts/coach.ts, which adds the attempts it looked at and the name of the model. */
+export interface FeedbackEvent extends BaseEvent { type: 'feedback'; text: string; attempts?: string[]; model?: string }
 export interface SettingsEvent extends BaseEvent { type: 'settings'; LR: PartId[]; SW: PartId[] }
 export interface SubmitEvent extends BaseEvent { type: 'submit'; test: string; section?: Section; parts?: PartId[]; part?: ReadPart | 'all'; correct: number; total: number; seconds: number; style?: 'steps' | 'easy' }
 /** A choice, a written text, or the id of a recording, by question id. */
