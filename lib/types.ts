@@ -11,9 +11,14 @@ export type PartId = ListenPart | ReadPart | SwPart;
 export type Section = 'LR' | 'SW';
 
 export interface Mark { text: string; color: Color | ''; clue: boolean; strike: boolean; note: string }
+/** A Part 5 question explained step by step. Words between asterisks are English. An empty `drop`: the formula gives the answer directly. */
+export interface Guide {
+  why: string; formulas: string[]; clues: { text: string; note: string }[];
+  drop: { options: string; reason: string }[]; pick: string; translation?: string;
+}
 export interface Question {
   n: number; text: string; options: Option[]; answer: number;
-  kind: string; steps: string[]; explanation: string; marks: Mark[]; difficulty?: Difficulty;
+  kind: string; steps: string[]; explanation: string; marks: Mark[]; difficulty?: Difficulty; guide?: Guide;
 }
 export interface Group { part: ReadPart; passage: string; questions: Question[] }
 export interface Test { id: string; title: string; groups: Group[] }

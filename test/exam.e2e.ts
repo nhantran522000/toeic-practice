@@ -99,6 +99,26 @@ assert.equal(await page.isVisible(`${item(wrong)} [data-explain] ol`), true);
 await page.waitForSelector(marked); // the marks appear in the question with the explanation
 await fits(page, 'results');
 await shot(page, 'results');
+// A question with a guide shows its four parts; one without keeps the short explanation above.
+const [full, direct] = questions, explain = async (q: Question) => {
+  await page.click(`${item(q)} > summary`);
+  await page.click(`${item(q)} [data-explain] > summary`);
+  return await page.textContent(`${item(q)} [data-guide]`) ?? '';
+};
+assert.equal(await page.locator(`${item(wrong)} [data-guide]`).count(), 0);
+const fullText = await explain(full);
+for (const part of ['1. Loại câu', '2. Công thức từng đáp án', '3. Dấu hiệu', '4. Loại dần', 'Loại A, D:', 'Chọn B. colorful', 'Dịch câu']) assert.ok(fullText.includes(part), part);
+assert.ok(!fullText.includes('*'), 'English words are set in italics');
+assert.deepEqual([await page.locator(`${item(full)} [data-formulas] li`).count(), await page.locator(`${item(full)} [data-explain] ol`).count()], [4, 0]);
+const directText = await explain(direct);
+assert.match(directText, /Chọn luôn C\. leaves/);
+assert.doesNotMatch(directText, /Loại dần|Dịch câu/);
+for (const width of [1280, 390, 320]) {
+  await page.setViewportSize({ width, height: 740 });
+  await fits(page, `guide at ${width}px`);
+  await shot(page, `guide-${width}`);
+}
+await page.setViewportSize(PHONE.viewport);
 assert.equal((await app.events()).filter((e) => e.type === 'answer').length, 0);
 await context.setOffline(false);
 await until(async () => (await app.events()).filter((e) => e.type === 'answer').length === count, 'sync');

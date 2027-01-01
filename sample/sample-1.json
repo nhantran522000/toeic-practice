@@ -69,7 +69,34 @@
        "note": ""
       }
      ],
-     "difficulty": 1
+     "difficulty": 1,
+     "guide": {
+      "why": "Bốn đáp án cùng gốc *color*, chỉ khác đuôi.",
+      "formulas": [
+       "không có đuôi => N, màu sắc",
+       "đuôi *-ful* => ADJ, đứng trước N",
+       "đuôi *-ly* => ADV, đứng cạnh động từ",
+       "V-ed + *in*: được tô màu"
+      ],
+      "clues": [
+       {
+        "text": "postcards",
+        "note": "từ ngay sau chỗ trống có *s* ở cuối, chỉ đồ vật nên là danh từ => cần ADJ đứng trước để tả nó"
+       }
+      ],
+      "drop": [
+       {
+        "options": "C",
+        "reason": "trạng từ không tả danh từ"
+       },
+       {
+        "options": "AD",
+        "reason": "không ghép được với *postcards*"
+       }
+      ],
+      "pick": "B. colorful postcards: bưu thiếp nhiều màu sắc",
+      "translation": "Cửa hàng của bảo tàng bán bưu thiếp nhiều màu sắc về bến cảng cũ."
+     }
     }
    ]
   },
@@ -126,7 +153,28 @@
        "note": "việc lặp lại => hiện tại đơn"
       }
      ],
-     "difficulty": 1
+     "difficulty": 1,
+     "guide": {
+      "why": "Bốn đáp án là các dạng của động từ *leave*.",
+      "formulas": [
+       "V nguyên mẫu, đi với chủ ngữ số nhiều",
+       "V-ing, cần có *be* đứng trước",
+       "V thêm *s*, đi với chủ ngữ số ít",
+       "*to* V, chỉ mục đích"
+      ],
+      "clues": [
+       {
+        "text": "The ferry",
+        "note": "chủ ngữ, không có *s* nên là số ít, và câu chưa có động từ nào => cần V chia thì"
+       },
+       {
+        "text": "every morning",
+        "note": "việc lặp lại mỗi sáng => hiện tại đơn"
+       }
+      ],
+      "drop": [],
+      "pick": "C. leaves: số ít + hiện tại đơn => V thêm *s*"
+     }
     }
    ]
   },
