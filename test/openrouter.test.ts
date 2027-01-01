@@ -29,7 +29,7 @@ test('refuses replies that are errors, empty or cut off', async () => {
 test('moves on to the next model', async () => {
   const asked: string[] = [], models = ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id.toUpperCase() }));
   const request = async (id: string) => { asked.push(id); if (id === 'a') throw new Error('down'); return id === 'b' ? 'kém' : ' **Tốt** '; };
-  assert.deepEqual(await firstGood(models, request, (text) => (text === 'Tốt' ? null : 'refused')), { text: 'Tốt', model: 'C' });
+  assert.deepEqual(await firstGood(models, request, (text) => (text === 'Tốt' ? null : 'refused')), { text: 'Tốt', model: 'C', failed: ['A: down', 'B: refused'] });
   assert.deepEqual(asked, ['a', 'b', 'c']);
 });
 

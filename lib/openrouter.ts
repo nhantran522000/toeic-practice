@@ -2,6 +2,7 @@
 import { tidy } from './coach.ts';
 
 export interface Model { id: string; name: string }
+export interface Written { text: string; model: string; failed: string[] }
 /** In the order they are tried. */
 export const MODELS: Model[] = [
   { id: 'anthropic/claude-sonnet-5.6', name: 'Claude Sonnet 5.6' },
@@ -27,13 +28,13 @@ export async function ask(model: string, prompt: { system: string; user: string 
   return choice.message.content;
 }
 
-/** The first reply that passes the check. */
-export async function firstGood(models: Model[], request: (model: string) => Promise<string>, check: (text: string) => string | null): Promise<{ text: string; model: string }> {
+/** The first reply that passes the check. `failed`: why the models before it were skipped. */
+export async function firstGood(models: Model[], request: (model: string) => Promise<string>, check: (text: string) => string | null): Promise<Written> {
   const reasons: string[] = [];
   for (const { id, name } of models) {
     try {
       const text = tidy(await request(id)), problem = check(text);
-      if (!problem) return { text, model: name };
+      if (!problem) return { text, model: name, failed: reasons };
       reasons.push(`${name}: ${problem}`);
     } catch (error) { reasons.push(`${name}: ${(error as Error).message}`); }
   }
